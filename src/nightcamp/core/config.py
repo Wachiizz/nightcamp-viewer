@@ -393,6 +393,7 @@ class AccountConfig(_Model):
     display_name: str = Field("", max_length=80)
     enabled: bool = True
     role: Literal["main", "alt"] = "alt"
+    auto_login: bool = True
     username: str = Field("", max_length=160)
     credential_ref: str | None = Field(None, pattern=r"^[A-Za-z0-9_\-.@]{1,80}$")
     game_url: str | None = None

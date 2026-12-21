@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import shutil
+import time
 import uuid
 from typing import Any
 
@@ -49,11 +50,11 @@ MAX_RESTORE_PANES = 12
 
 
 def logo_pixmap(size: int) -> QPixmap | None:
-    path = PROJECT_ROOT / "src" / "nightcamp" / "ui" / "static" / "favicon.svg"
-    pixmap = QPixmap(str(path))
-    if pixmap.isNull():
-        return None
-    return pixmap.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    for relative in ("desktop/assets/logo.svg", "ui/static/favicon.svg"):
+        pixmap = QPixmap(str(PROJECT_ROOT / "src" / "nightcamp" / relative))
+        if not pixmap.isNull():
+            return pixmap.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return None
 
 
 def _set_selected_property(widget: QWidget, selected: bool) -> None:
@@ -72,13 +73,79 @@ def _standard_user_agent(default: str) -> str:
     return cleaned or default
 
 
+_LOGIN_HELPERS_JS = r"""
+  function __ncVisible(el) {
+    if (!el) return false;
+    const s = getComputedStyle(el), r = el.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0'
+      && r.width > 1 && r.height > 1 && r.bottom > 0 && r.right > 0;
+  }
+  function __ncLoginFields() {
+    const inputs = Array.from(document.querySelectorAll('input')).filter(__ncVisible);
+    const passEl = inputs.find(i => (i.classList && i.classList.contains('cs-pass'))
+      || (i.type || '').toLowerCase() === 'password');
+    const emailEl = inputs.find(i => i !== passEl && (
+      (i.classList && i.classList.contains('cs-user'))
+      || (i.autocomplete || '').toLowerCase() === 'username'
+      || (i.type || '').toLowerCase() === 'email'
+      || /email|อีเมล/i.test((i.placeholder || '') + ' ' + (i.name || ''))
+    ));
+    const buttons = Array.from(document.querySelectorAll(
+      'form.cs-form button[type="submit"], button.cs-ok[type="submit"], button[type="submit"]'
+    )).filter(__ncVisible);
+    const submit = buttons.find(b => /เข้าสู่ระบบ|log\s*in|sign\s*in/i.test(b.innerText || ''))
+      || buttons.find(b => b.closest && b.closest('form.cs-form'));
+    return {emailEl, passEl, submit};
+  }
+  function __ncServerEnterButton() {
+    return Array.from(document.querySelectorAll('button.ss-go, button')).filter(__ncVisible)
+      .find(b => /(^|\s)ss-go(\s|$)/.test(b.className || ''));
+  }
+  function __ncSetValue(el, value) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, value);
+    el.dispatchEvent(new Event('input', {bubbles: true}));
+    el.dispatchEvent(new Event('change', {bubbles: true}));
+    el.dispatchEvent(new Event('blur', {bubbles: true}));
+  }
+"""
+
+_LOGIN_PROBE_JS = (
+    "(function() {"
+    + _LOGIN_HELPERS_JS
+    + " const f = __ncLoginFields();"
+    + " if (f.emailEl && f.passEl) return 'form';"
+    + " if (__ncServerEnterButton()) return 'server';"
+    + " return 'idle';"
+    + "})()"
+)
+
+
+def _login_script(username: str, password: str, *, allow_enter: bool) -> str:
+    return (
+        "(function(username, password, allowEnter) {"
+        + _LOGIN_HELPERS_JS
+        + " const f = __ncLoginFields();"
+        + " if (f.emailEl && f.passEl) {"
+        + "   __ncSetValue(f.emailEl, username);"
+        + "   __ncSetValue(f.passEl, password);"
+        + "   if (f.submit) { f.submit.click(); return 'submitted'; }"
+        + "   return 'filled-no-submit';"
+        + " }"
+        + " if (allowEnter) { const enter = __ncServerEnterButton();"
+        + "   if (enter) { enter.click(); return 'entered'; } }"
+        + " return 'idle';"
+        + f"}})({json.dumps(username)}, {json.dumps(password)}, {'true' if allow_enter else 'false'})"
+    )
+
+
 class NavButton(QFrame):
     clicked = Signal()
 
     def __init__(self, icon_text: str, label: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("NavButton")
-        self.setFixedSize(62, 59)
+        self.setFixedSize(72, 60)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setProperty("selected", "false")
         self.setProperty("notified", "false")
@@ -122,23 +189,27 @@ class Sidebar(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("Sidebar")
-        self.setFixedWidth(76)
+        self.setFixedWidth(88)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 12, 6, 10)
-        layout.setSpacing(5)
+        layout.setContentsMargins(8, 13, 8, 10)
+        layout.setSpacing(4)
         layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         logo = QLabel(self)
         logo.setObjectName("LogoLabel")
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        pixmap = logo_pixmap(40)
+        pixmap = logo_pixmap(42)
         if pixmap is None:
             logo.setText("NC")
             logo.setStyleSheet("color:#ffb057;font-weight:800;font-size:15pt;")
         else:
             logo.setPixmap(pixmap)
-        logo.setFixedHeight(52)
+        logo.setFixedHeight(46)
         layout.addWidget(logo)
-        layout.addSpacing(14)
+        word = QLabel("VIEWER", self)
+        word.setObjectName("LogoWord")
+        word.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(word)
+        layout.addSpacing(10)
         self.buttons: dict[str, NavButton] = {}
         for key, icon, text in (
             ("view", "▦", "จอเกม"),
@@ -194,7 +265,7 @@ class PaneTab(QFrame):
         self.badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.state_dot = QLabel("●", self)
         self.state_dot.setObjectName("TabStateDot")
-        self.state_dot.setStyleSheet("color:#627b75; font-size:8pt; background:transparent;")
+        self.state_dot.setStyleSheet("color:#5e7398; font-size:8pt; background:transparent;")
         self.state_dot.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.name_label = QLabel(title, self)
         self.name_label.setObjectName("TabName")
@@ -221,7 +292,7 @@ class PaneTab(QFrame):
         self.name_label.setToolTip(title)
 
     def set_state(self, state: str) -> None:
-        colors = {"idle": "#627b75", "loading": "#ffb057", "ok": "#6ad4a7", "error": "#ff7e76"}
+        colors = {"idle": "#5e7398", "loading": "#8ab7ff", "ok": "#4fe0b0", "error": "#ff7b8f"}
         self.state_dot.setStyleSheet(
             f"color:{colors.get(state, '#627b75')}; font-size:8pt; background:transparent;"
         )
@@ -252,6 +323,10 @@ class GamePane(QFrame):
         self._load_failed = False
         self._started = False
         self._state = "idle"
+        self._auto_login_attempted = False
+        self._auto_login_entered = False
+        self._auto_login_in_flight = False
+        self._auto_login_attempted_at = 0.0
 
         self.setObjectName("GamePane")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -280,7 +355,7 @@ class GamePane(QFrame):
         bar_layout.addWidget(self.user_label)
         bar_layout.addStretch(1)
         bar_layout.addWidget(self.state_label)
-        self.btn_fill = self._make_button("🔑", "กรอก username/password จาก vault ในหน้า login (ผู้ใช้กดเอง)", self._fill_credentials)
+        self.btn_fill = self._make_button("🔑", "เข้าสู่ระบบด้วยอีเมล/รหัสผ่านจาก vault (ผู้ใช้กดเอง)", self._fill_credentials)
         self.btn_home = self._make_button("⌂", "กลับหน้าแรกของเกมสำหรับบัญชีนี้", self.go_home)
         self.btn_reload = self._make_button("⟳", "โหลดหน้าใหม่ (F5)", self.reload)
         bar_layout.addWidget(self.btn_fill)
@@ -303,6 +378,9 @@ class GamePane(QFrame):
         self._set_state("idle")
         self.loading_overlay.hide()
         self.error_overlay.hide()
+        self._auto_login_timer = QTimer(self)
+        self._auto_login_timer.setInterval(1500)
+        self._auto_login_timer.timeout.connect(self._auto_login_tick)
 
     def _title(self) -> str:
         return self.account.display_name or self.account.id
@@ -423,6 +501,7 @@ class GamePane(QFrame):
         for target in (view, view.focusProxy()):
             if target is not None:
                 target.installEventFilter(self)
+        self._auto_login_timer.start()
         self.go_home()
 
     def _configure_web_settings(self, settings: QWebEngineSettings) -> None:
@@ -447,6 +526,10 @@ class GamePane(QFrame):
                 pass
 
     def shutdown(self) -> None:
+        try:
+            self._auto_login_timer.stop()
+        except Exception:
+            pass
         view = self.view
         page = self.page
         profile = self.profile
@@ -484,18 +567,20 @@ class GamePane(QFrame):
         self.title_label.setToolTip(f"{account.id} · {account.username}")
         self.user_label.setText(f"@{account.username}" if account.username else "")
         has_credentials = self.context.has_credentials(account)
-        self.btn_fill.setEnabled(has_credentials)
+        self.btn_fill.setEnabled(True)
+        self.btn_fill.setText("🔑" if has_credentials else "🔑 บันทึกรหัส")
         self.btn_fill.setToolTip(
-            "กรอก username/password จาก vault ในหน้า login (ผู้ใช้กดเอง)"
+            "กรอกอีเมล/รหัสผ่านจาก vault แล้วกดเข้าสู่ระบบให้ทันที (ผู้ใช้กดเอง)"
             if has_credentials
-            else "ยังไม่มีรหัสผ่านใน vault — แก้ไขบัญชีเพื่อเพิ่ม"
+            else "ยังไม่มีรหัสผ่านใน vault — คลิกเพื่อบันทึกรหัสผ่านและเข้าสู่ระบบ"
         )
 
     def _set_state(self, state: str) -> None:
-        colors = {"idle": "#657d77", "loading": "#ffb057", "ok": "#6ad4a7", "error": "#ff7e76"}
+        colors = {"idle": "#667da8", "loading": "#8ab7ff", "ok": "#4fe0b0", "error": "#ff7b8f"}
         texts = {"idle": "ยังไม่เปิด", "loading": "กำลังโหลด…", "ok": "พร้อม", "error": "โหลดไม่สำเร็จ"}
         self._state = state
-        self.dot.setStyleSheet(f"color:{colors.get(state, '#657d77')}; background:transparent;")
+        self.dot.setStyleSheet(f"color:{colors.get(state, '#667da8')}; background:transparent;")
+        self.state_label.setStyleSheet(f"color:{colors.get(state, '#667da8')}; background:transparent; font-size:8.5pt;")
         self.state_label.setText(texts.get(state, state))
         self.state_changed.emit(self.account_id, state)
 
@@ -533,6 +618,10 @@ class GamePane(QFrame):
         self.view.reload()
 
     def _on_load_started(self) -> None:
+        self._auto_login_attempted = False
+        self._auto_login_entered = False
+        self._auto_login_in_flight = False
+        self._auto_login_attempted_at = 0.0
         self._set_state("loading")
         if self.loading_overlay.isHidden() and not self.error_overlay.isVisible():
             self.loading_overlay.show()
@@ -593,58 +682,108 @@ class GamePane(QFrame):
         try:
             credential = self.context.vault.get(account.credential_name)
         except VaultError:
-            QMessageBox.information(
-                self,
-                "ยังไม่มีรหัสผ่าน",
-                "บัญชีนี้ยังไม่มี username/password ใน vault\nกด “บัญชี” ที่แถบซ้าย แล้วแก้ไขบัญชีเพื่อใส่รหัสผ่านก่อนครับ",
-            )
+            # Let the user save the password for this account right from the pane.
+            # This is the only manual step; later logins use the vault automatically.
+            from .dialogs import AccountEditDialog
+
+            dialog = AccountEditDialog(self.context, self.account.id, self)
+            if dialog.exec():
+                updated = self.context.get_account(self.account.id)
+                if updated is not None:
+                    self.update_account(updated)
+                    if self.context.has_credentials(updated):
+                        self._fill_credentials()
             return
         if self.page is None:
             QMessageBox.information(self, "ยังโหลดไม่เสร็จ", "รอหน้าเกมโหลดเสร็จก่อน แล้วลองอีกครั้ง")
             return
-        script = (
-            "(function(username, password) {\n"
-            "  function visible(el) { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);"
-            " return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none'; }\n"
-            "  const inputs = Array.from(document.querySelectorAll('input')).filter(visible);\n"
-            "  const passEl = inputs.find(i => (i.type || '').toLowerCase() === 'password');\n"
-            "  if (!passEl) return {ok:false, reason:'ไม่พบช่องรหัสผ่านในหน้านี้' };\n"
-            "  const hints = ['username','email','login','account','user','identifier'];\n"
-            "  let userEl = inputs.find(i => i !== passEl && i.type !== 'password' && hints.some(n =>"
-            " (((i.name || '') + ' ' + (i.id || '') + ' ' + (i.placeholder || '') + ' ' + (i.autocomplete || '')).toLowerCase().includes(n))));\n"
-            "  if (!userEl) userEl = inputs.find(i => i !== passEl && ['text','email','tel'].includes((i.type || 'text').toLowerCase()));\n"
-            "  if (!userEl) return {ok:false, reason:'ไม่พบช่อง username/email' };\n"
-            "  function setValue(el, value) {\n"
-            "    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;\n"
-            "    try { const setter = Object.getOwnPropertyDescriptor(proto, 'value').set; setter.call(el, value); } catch (e) { el.value = value; }\n"
-            "    el.dispatchEvent(new Event('input', {bubbles:true}));\n"
-            "    el.dispatchEvent(new Event('change', {bubbles:true}));\n"
-            "  }\n"
-            "  setValue(userEl, username); setValue(passEl, password); passEl.focus();\n"
-            "  return {ok:true, message:'กรอก username/password ในหน้าแล้ว — กดปุ่มเข้าสู่ระบบในหน้าเกมต่อเอง'};\n"
-            f"}})({json.dumps(credential.username)}, {json.dumps(credential.password)})"
+        self.page.runJavaScript(
+            _login_script(credential.username, credential.password, allow_enter=True),
+            self._on_manual_login_result,
         )
-        self.page.runJavaScript(script, self._on_fill_result)
 
-    def _on_fill_result(self, result: Any) -> None:
+    @staticmethod
+    def _js_state(result: Any) -> str:
         if hasattr(result, "toVariant"):
             try:
                 result = result.toVariant()
             except Exception:
                 pass
-        if isinstance(result, dict) and result.get("ok"):
+        return str(result or "idle")
+
+    def _on_manual_login_result(self, result: Any) -> None:
+        state = self._js_state(result)
+        if state == "submitted":
             QMessageBox.information(
                 self,
-                "กรอกข้อมูลให้แล้ว",
-                "กรอก username/password ลงในหน้า login แล้วครับ\nกรุณากดปุ่มเข้าสู่ระบบในหน้าเกมเอง (ระบบไม่ส่งฟอร์มแทนคุณ)",
+                "เข้าสู่ระบบให้แล้ว",
+                "กรอกอีเมล/รหัสผ่านจาก vault และกดปุ่ม “เข้าสู่ระบบ” ให้แล้วครับ\nรอเกมโหลดสักครู่",
             )
-        else:
-            reason = result.get("reason") if isinstance(result, dict) else None
+        elif state == "entered":
+            QMessageBox.information(
+                self,
+                "เข้าเกมให้แล้ว",
+                "คลิกปุ่ม “เข้าเกม” ให้แล้วครับ\nหากมีหน้าเข้าสู่ระบบ ระบบจะกรอกและส่งให้อัตโนมัติ",
+            )
+        elif state == "filled-no-submit":
             QMessageBox.warning(
                 self,
-                "กรอกข้อมูลอัตโนมัติไม่ได้",
-                (reason or "ไม่พบช่อง login ในหน้าปัจจุบัน") + "\nคุณสามารถพิมพ์ในหน้าเกมได้โดยตรง",
+                "ไม่พบปุ่มเข้าสู่ระบบ",
+                "กรอกอีเมล/รหัสผ่านในหน้าแล้ว แต่ไม่พบปุ่มเข้าสู่ระบบ — กรุณากดปุ่มในหน้าเกมเอง",
             )
+        else:
+            QMessageBox.warning(
+                self,
+                "ยังไม่พบหน้าเข้าสู่ระบบ",
+                "ไม่พบช่องกรอกอีเมล/รหัสผ่าน หรือปุ่ม “เข้าเกม” ในหน้าปัจจุบันครับ\n"
+                "ถ้าเกมยังโหลดอยู่ รอสักครู่แล้วลองใหม่",
+            )
+
+    # ------------------------------------------------------------------ automatic login from vault
+    def _auto_login_tick(self) -> None:
+        if self.page is None or self.view is None or self._load_failed or self._auto_login_in_flight:
+            return
+        account = self.context.get_account(self.account.id)
+        if account is None or not account.auto_login or not self.context.has_credentials(account):
+            return
+        try:
+            credential = self.context.vault.get(account.credential_name)
+        except VaultError:
+            return
+        if self._auto_login_attempted:
+            if time.monotonic() - self._auto_login_attempted_at < 8.0:
+                return
+            self._auto_login_in_flight = True
+            self.page.runJavaScript(_LOGIN_PROBE_JS, self._on_auto_login_probe)
+            return
+        self._auto_login_in_flight = True
+        self.page.runJavaScript(
+            _login_script(credential.username, credential.password, allow_enter=not self._auto_login_entered),
+            self._on_auto_login_result,
+        )
+
+    def _on_auto_login_probe(self, result: Any) -> None:
+        self._auto_login_in_flight = False
+        if self._js_state(result) == "idle":
+            # The login screen has gone away: allow a future login prompt
+            # (e.g. an expired session) to use the vault again.
+            self._auto_login_attempted = False
+            self._auto_login_attempted_at = 0.0
+            self._auto_login_entered = False
+
+    def _on_auto_login_result(self, result: Any) -> None:
+        self._auto_login_in_flight = False
+        state = self._js_state(result)
+        if state == "entered":
+            self._auto_login_entered = True
+            _log.info("[%s] auto-login: clicked the Enter Game button", self.account_id)
+        elif state in {"submitted", "filled-no-submit"}:
+            self._auto_login_attempted = True
+            self._auto_login_attempted_at = time.monotonic()
+            if state == "submitted":
+                _log.info("[%s] auto-login: filled email/password from vault and submitted", self.account_id)
+            else:
+                _log.warning("[%s] auto-login: filled credentials but could not find the login button", self.account_id)
 
 
 class EmptyState(QWidget):
@@ -701,7 +840,7 @@ class MainWindow(QMainWindow):
         self._update_runner: Any = None
 
         self.setWindowTitle("Nightcamp Viewer")
-        self.setWindowIcon(QIcon(str(PROJECT_ROOT / "src" / "nightcamp" / "ui" / "static" / "favicon.svg")))
+        self.setWindowIcon(QIcon(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "logo.svg")))
         self.setMinimumSize(1080, 680)
         self.resize(1500, 900)
 
@@ -806,22 +945,34 @@ class MainWindow(QMainWindow):
         self.single_combo.currentIndexChanged.connect(self._on_single_combo_changed)
         self.single_combo.hide()
         layout.addWidget(self.single_combo)
-        self.pane_count_label = QLabel("0 จอ", bar)
-        self.pane_count_label.setObjectName("PaneCountLabel")
-        layout.addWidget(self.pane_count_label)
-        self.btn_equal = QPushButton("แบ่งเท่า ๆ กัน", bar)
-        self.btn_equal.setObjectName("TopGhostButton")
-        self.btn_equal.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_equal.setToolTip("ปรับความกว้างทุกหน้าจอให้เท่า ๆ กัน")
-        self.btn_equal.clicked.connect(self.equalize_panes)
-        layout.addWidget(self.btn_equal)
-        btn_reload = QPushButton("โหลดทุกจอ", bar)
-        btn_reload.setObjectName("TopGhostButton")
-        btn_reload.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_reload.setToolTip("โหลดหน้าใหม่ทุกจอ")
-        btn_reload.clicked.connect(self.reload_all)
-        layout.addWidget(btn_reload)
+        self.btn_more = QPushButton("⋯", bar)
+        self.btn_more.setObjectName("MoreMenuButton")
+        self.btn_more.setFixedHeight(36)
+        self.btn_more.setMinimumWidth(42)
+        self.btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_more.setToolTip("ตัวเลือกเพิ่มเติม: จัดวางหน้าจอ · โหลดทุกจอ · ตั้งค่า · อัปเดต")
+        self.btn_more.clicked.connect(self._show_top_menu)
+        layout.addWidget(self.btn_more)
         return bar
+
+    def _show_top_menu(self) -> None:
+        menu = QMenu(self)
+        equalize = menu.addAction("แบ่งเท่า ๆ กัน")
+        equalize.setEnabled(self.layout_mode == "multi" and len(self.panes) >= 2)
+        equalize.triggered.connect(self.equalize_panes)
+        reload_all = menu.addAction("โหลดทุกจอ")
+        reload_all.triggered.connect(self.reload_all)
+        menu.addSeparator()
+        add_pane = menu.addAction("เพิ่มหน้าจอบัญชี…")
+        add_pane.triggered.connect(self._open_add_pane_menu)
+        accounts = menu.addAction("จัดการบัญชี…")
+        accounts.triggered.connect(self._manage_accounts)
+        menu.addSeparator()
+        updates = menu.addAction("ตรวจสอบอัปเดต…")
+        updates.triggered.connect(self._open_updates_dialog)
+        settings = menu.addAction("ตั้งค่า…")
+        settings.triggered.connect(self._open_settings)
+        menu.exec(self.btn_more.mapToGlobal(QPoint(0, self.btn_more.height() + 4)))
 
     def _build_status_bar(self, parent: QWidget) -> QWidget:
         bar = QFrame(parent)
@@ -859,7 +1010,6 @@ class MainWindow(QMainWindow):
         single = self.layout_mode == "single"
         if hasattr(self, "single_combo"):
             self.single_combo.setVisible(single)
-        self.btn_equal.setEnabled((not single) and len(self.panes) >= 2)
         self._apply_single_visibility()
         self._refresh_single_combo()
         self._update_status_summary()
@@ -949,8 +1099,6 @@ class MainWindow(QMainWindow):
             tab.set_state(pane._state)
             self.tab_layout.addWidget(tab)
             self.tabs[account_id] = tab
-        self.pane_count_label.setText(f"{len(self.panes)} จอ")
-        self.btn_equal.setEnabled(len(self.panes) >= 2)
         self.btn_add.setEnabled(bool(self.context.accounts()))
         self._update_empty_state()
         self._apply_layout_mode(initial=True)

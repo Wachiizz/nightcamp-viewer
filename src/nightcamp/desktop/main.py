@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("Nightcamp Viewer")
     app.setApplicationDisplayName("Nightcamp Viewer")
     app.setOrganizationName("Nightcamp Assistant")
-    app.setWindowIcon(QIcon(str(root / "src" / "nightcamp" / "ui" / "static" / "favicon.svg")))
+    app.setWindowIcon(QIcon(str(root / "src" / "nightcamp" / "desktop" / "assets" / "logo.svg")))
     apply_theme(app)
 
     desktop_dir = root / "data" / "desktop"

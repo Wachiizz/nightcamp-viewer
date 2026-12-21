@@ -24,10 +24,10 @@ from .context import DesktopContext
 
 _log = logging.getLogger("nightcamp.desktop.updates")
 
-_COLOR_OK = "#6ad4a7"
-_COLOR_AMBER = "#ffb057"
-_COLOR_ERROR = "#ff9a92"
-_COLOR_MUTED = "#8ea7a1"
+_COLOR_OK = "#4fe0b0"
+_COLOR_AMBER = "#8ab7ff"
+_COLOR_ERROR = "#ff7b8f"
+_COLOR_MUTED = "#8da5ce"
 
 
 class UpdateWorker(QObject):
@@ -176,7 +176,7 @@ class UpdateDialog(QDialog):
         self.notes_label = QLabel("", self)
         self.notes_label.setWordWrap(True)
         self.notes_label.setTextInteractionFlags(self.notes_label.textInteractionFlags())
-        self.notes_label.setStyleSheet("color:#b6cbc4;")
+        self.notes_label.setStyleSheet("color:#b8caeb;")
         self.notes_label.hide()
         layout.addWidget(self.notes_label)
         self.progress = QProgressBar(self)

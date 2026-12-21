@@ -26,10 +26,10 @@ config/macros.yaml
 .tmp/
 .tmp-*/
 pip-*/
+dist/
 
 # IDE / OS
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
-

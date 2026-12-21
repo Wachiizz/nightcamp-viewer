@@ -105,6 +105,8 @@ class AccountEditDialog(QDialog):
         self.role_combo.addItem("Main — บัญชีหลัก", "main")
         self.enabled_check = QCheckBox("เปิดใช้งานบัญชีนี้", card)
         self.enabled_check.setChecked(True)
+        self.auto_login_check = QCheckBox("ล็อกอินอัตโนมัติ (ใช้รหัสใน vault)", card)
+        self.auto_login_check.setChecked(True)
         self.url_edit = QLineEdit(card)
         self.url_edit.setPlaceholderText(f"เว้นว่าง = ใช้ URL เริ่มต้น ({context.default_game_url()})")
 
@@ -123,13 +125,16 @@ class AccountEditDialog(QDialog):
         add_field(1, 1, "Password", self.password_edit)
         add_field(2, 0, "แท็ก (คั่นด้วย , | ;)", self.tags_edit)
         add_field(2, 1, "บทบาท", self.role_combo)
-        grid.addWidget(self.enabled_check, 3, 0, 1, 2)
+        grid.addWidget(self.enabled_check, 3, 0)
+        grid.addWidget(self.auto_login_check, 3, 1)
         add_field(4, 0, "Game URL เฉพาะบัญชีนี้", self.url_edit, 2)
         layout.addWidget(card)
 
         hint = _label(
             "รหัสผ่านจะไม่ถูกเขียนลงใน accounts.yaml — ระบบเก็บแบบเข้ารหัสใน data/vault.db "
-            "และใช้เฉพาะเมื่อคุณกดปุ่มกรอกข้อมูลเท่านั้น (ไม่ส่งฟอร์ม login ให้อัตโนมัติ)",
+            "และเมื่อเปิดหน้า login ระบบจะกรอกอีเมล/รหัสผ่านแล้วกดเข้าสู่ระบบให้อัตโนมัติ "
+            "(ปิดได้ที่ checkbox ด้านบน หรือใช้ปุ่ม 🔑 ที่แถบแต่ละจอ)\n"
+            "ถ้าเกมใช้ Google login หรือมี captcha/2FA ต้องยืนยันในหน้าเกมเอง",
             "HintLabel",
         )
         layout.addWidget(hint)
@@ -160,6 +165,7 @@ class AccountEditDialog(QDialog):
         self.tags_edit.setText(", ".join(account.tags))
         self.role_combo.setCurrentIndex(max(0, self.role_combo.findData(account.role)))
         self.enabled_check.setChecked(account.enabled)
+        self.auto_login_check.setChecked(account.auto_login)
         self.url_edit.setText(account.game_url or "")
 
     def _save(self) -> None:
@@ -180,6 +186,7 @@ class AccountEditDialog(QDialog):
             tags = _parse_tags(self.tags_edit.text())
             role = str(self.role_combo.currentData() or "alt")
             enabled = self.enabled_check.isChecked()
+            auto_login = self.auto_login_check.isChecked()
             if existing is None:
                 account = AccountConfig.model_validate(
                     {
@@ -189,6 +196,7 @@ class AccountEditDialog(QDialog):
                         "tags": tags,
                         "role": role,
                         "enabled": enabled,
+                        "auto_login": auto_login,
                         "game_url": url,
                     }
                 )
@@ -201,6 +209,7 @@ class AccountEditDialog(QDialog):
                         "tags": tags,
                         "role": role,
                         "enabled": enabled,
+                        "auto_login": auto_login,
                         "game_url": url,
                     }
                 )
@@ -331,17 +340,17 @@ class AccountManagerDialog(QDialog):
                 item.setToolTip(text)
                 item.setData(Qt.ItemDataRole.UserRole, account.id)
                 if column == 0:
-                    item.setForeground(QColor("#ffbd77"))
+                    item.setForeground(QColor("#8fb6ff"))
                 if column == 3:
-                    item.setForeground(QColor("#6ad4a7" if has_password else "#ff9a92"))
+                    item.setForeground(QColor("#4fe0b0" if has_password else "#ff7b8f"))
                 if column == 4:
-                    item.setForeground(QColor("#9ec9c1"))
+                    item.setForeground(QColor("#9ebbe6"))
                 self.table.setItem(row, column, item)
             if not account.enabled:
                 for column in range(len(cells)):
                     item = self.table.item(row, column)
                     if item is not None:
-                        item.setForeground(QColor("#5f7873"))
+                        item.setForeground(QColor("#566c91"))
         with_password = sum(1 for account in accounts if self.context.has_credentials(account))
         self.subtitle.setText(
             f"{len(accounts)} บัญชี · {with_password} บัญชีมีรหัสผ่านใน vault · ดับเบิลคลิกแถวเพื่อแก้ไข"
