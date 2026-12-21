@@ -2,10 +2,10 @@
 setlocal EnableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0"
-title Nightcamp Assistant - Setup
+title Nightcamp Viewer - Setup
 
 echo ============================================================
-echo   Nightcamp Assistant - First-time Setup
+echo   Nightcamp Viewer - First-time Setup
 echo ============================================================
 echo.
 
@@ -33,27 +33,16 @@ if not exist ".venv\Scripts\python.exe" goto :venv_failed
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
 set "PIP_DISABLE_PIP_VERSION_CHECK=1"
-set "PLAYWRIGHT_BROWSERS_PATH=%CD%\.browsers"
 
 ".venv\Scripts\python.exe" launcher_messages.py setup_banner
 if errorlevel 1 echo Nightcamp Assistant - Setup
 
-echo [1/4] Installing Python packages...
+echo [1/2] Installing Python packages...
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
 if errorlevel 1 goto :pip_failed
-rem Optional: register this project for the console script when build tools already exist.
-".venv\Scripts\python.exe" -m pip install --disable-pip-version-check --no-build-isolation --no-deps -e . >nul 2>&1
 
-echo [2/4] Installing Chromium for Playwright...
-".venv\Scripts\python.exe" -m playwright install chromium
-if errorlevel 1 goto :browser_failed
-
-echo [3/4] Preparing config...
-".venv\Scripts\python.exe" launcher.py init
-if errorlevel 1 goto :config_failed
-
-echo [4/4] Validating config...
-".venv\Scripts\python.exe" launcher.py validate
+echo [2/2] Preparing config...
+".venv\Scripts\python.exe" tools\setup_config.py
 if errorlevel 1 goto :config_failed
 
 echo.
@@ -79,12 +68,6 @@ exit /b 1
 
 :pip_failed
 echo [ERROR] Could not install Python packages. Check your internet connection, then run Setup.bat again.
-echo.
-pause
-exit /b 1
-
-:browser_failed
-echo [ERROR] Could not download Chromium. Check your internet connection, then run Setup.bat again.
 echo.
 pause
 exit /b 1

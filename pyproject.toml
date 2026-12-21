@@ -4,20 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nightcamp-assistant"
-version = "0.3.0"
-description = "Manual multi-boxing assistant for Nightcamp: a native Windows multi-view desktop app with isolated profiles, plus legacy web/LAN controls."
+version = "0.3.1"
+description = "Nightcamp Viewer: a small native desktop multi-view app for Nightcamp."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary - use only where automation is permitted" }
-authors = [{ name = "Nightcamp Assistant Contributors" }]
+license = { text = "Personal use only" }
+authors = [{ name = "Wachiizz" }]
 dependencies = [
-  "playwright>=1.49,<2",
-  "fastapi>=0.115,<1",
-  "uvicorn>=0.30,<1",
-  "websockets>=12,<16",
   "pydantic>=2.8,<3",
   "cryptography>=43",
-  "psutil>=6",
   "PyYAML>=6",
   "PySide6-Essentials==6.12.1",
   "PySide6-Addons==6.12.1",
@@ -26,22 +21,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = [
-  "pytest>=8.3",
-  "pytest-asyncio>=0.24",
-  "httpx>=0.27",
-  "ruff>=0.8",
-]
-os-input = ["pyautogui>=0.9.54"]
-
-[project.scripts]
-nightcamp-assistant = "nightcamp.cli:main"
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-nightcamp = ["ui/static/*", "desktop/assets/*"]
+nightcamp = ["desktop/assets/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

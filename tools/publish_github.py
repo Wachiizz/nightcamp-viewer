@@ -130,7 +130,7 @@ def main() -> int:
         if result.returncode != 0:
             print("[ERROR] เพิ่ม remote ไม่สำเร็จ")
             return 1
-    branch = run_git(["rev-parse", "--abbrev-ref", "HEAD"], capture=True).stdout.strip() or "master"
+    branch = run_git(["rev-parse", "--abbrev-ref", "HEAD"], capture=True).stdout.strip() or "main"
     print(f"\nกำลัง push branch {branch} + tag ไป GitHub ...")
     print("ถ้ามีหน้าต่าง browser ให้ login GitHub ขึ้น ให้เข้าสู่ระบบและอนุญาตตามขั้นตอน\n")
     result = run_git(["push", "-u", "origin", branch, "--tags"])

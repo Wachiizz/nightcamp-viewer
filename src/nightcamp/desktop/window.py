@@ -50,11 +50,10 @@ MAX_RESTORE_PANES = 12
 
 
 def logo_pixmap(size: int) -> QPixmap | None:
-    for relative in ("desktop/assets/logo.svg", "ui/static/favicon.svg"):
-        pixmap = QPixmap(str(PROJECT_ROOT / "src" / "nightcamp" / relative))
-        if not pixmap.isNull():
-            return pixmap.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    return None
+    pixmap = QPixmap(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "logo.svg"))
+    if pixmap.isNull():
+        return None
+    return pixmap.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
 
 def _set_selected_property(widget: QWidget, selected: bool) -> None:

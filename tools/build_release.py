@@ -24,20 +24,16 @@ INCLUDE_ROOT_FILES = (
     "launcher_messages.py",
     "Setup.bat",
     "Start.bat",
-    "Legacy Web Dashboard.bat",
-    "Legacy Open Dashboard.bat",
+    "Publish to GitHub.bat",
     "pyproject.toml",
     "requirements.txt",
     "requirements-dev.txt",
     "README.md",
-    "README_WEB_LEGACY.md",
 )
-INCLUDE_TREES = ("src/nightcamp", "docs")
+INCLUDE_TREES = ("src/nightcamp", "docs", "tools")
 INCLUDE_CONFIG_EXAMPLES = (
     "config/settings.example.yaml",
     "config/accounts.example.yaml",
-    "config/selectors.example.yaml",
-    "config/macros.example.yaml",
 )
 
 
@@ -109,4 +105,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

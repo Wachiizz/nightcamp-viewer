@@ -17,7 +17,7 @@ if errorlevel 1 (
 )
 
 if not exist "config\settings.yaml" (
-    ".venv\Scripts\python.exe" launcher.py init
+    ".venv\Scripts\python.exe" tools\setup_config.py
     if errorlevel 1 (
         echo [ERROR] Could not prepare config.
         pause
@@ -36,4 +36,3 @@ if not exist ".venv\Scripts\pythonw.exe" (
 )
 start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0launcher_desktop.py"
 exit /b 0
-
