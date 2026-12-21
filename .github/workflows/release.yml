@@ -1,0 +1,42 @@
+name: Release Nightcamp Viewer
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build release zip and manifest
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $channel = if ($version.Contains('-')) { 'beta' } else { 'stable' }
+          python tools/build_release.py --version $version --channel $channel --notes "Nightcamp Viewer $version — release assets built by GitHub Actions"
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $zip = Get-ChildItem dist -Filter 'NightcampViewer-*.zip' | Select-Object -First 1
+          $args = @('release', 'create', $tag, $zip.FullName, 'dist\manifest.json', '--title', "Nightcamp Viewer $tag", '--generate-notes')
+          if ($version.Contains('-')) { $args += '--prerelease' }
+          gh @args
+

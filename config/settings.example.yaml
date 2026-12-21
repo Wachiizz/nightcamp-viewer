@@ -1,0 +1,126 @@
+# Nightcamp Assistant — settings
+# คัดลอกเป็น config/settings.yaml ด้วย `python launcher.py init`
+# relative paths คิดจาก project root (โฟลเดอร์เดียวกับ launcher.py)
+
+app:
+  name: Nightcamp Assistant
+  data_dir: data
+
+server:
+  # standalone/worker: 127.0.0.1 พอ; hub: เปลี่ยนเป็น 0.0.0.0 เพื่อให้ Main PC อื่นเข้าถึงได้
+  host: 127.0.0.1
+  port: 8765
+  # เว้นว่าง = สร้าง random token และเก็บใน data/secrets/api_token.txt
+  auth_token: ""
+  auth_token_file: data/secrets/api_token.txt
+  public_url: null
+
+browser:
+  # single Chromium binary; persistent profile แยกตาม account id ใน data/profiles/<id>
+  headless: true
+  channel: null                 # เช่น "chrome" / "msedge" ถ้าต้องการใช้ browser ที่ติดตั้งในเครื่อง
+  executable_path: null
+  viewport:
+    width: 1280
+    height: 720
+  locale: th-TH
+  timezone_id: Asia/Bangkok
+  user_agent: null
+  device_scale_factor: 1.0
+  profiles_dir: data/profiles
+  # คิวเปิด/ล็อกอิน: 1 = ทำทีละบัญชี (แนะนำกับ Ryzen 3 4C/4T), เพิ่มได้ถ้าเครื่องไหว
+  max_concurrent_starts: 1
+  launch_stagger_seconds: 1.5
+  stop_timeout_seconds: 8.0
+  # ที่ซ่อนอยู่: freeze หน้าเว็บด้วย Page.setWebLifecycleState("frozen") หลังไม่มีคนดูครบเวลา
+  # ถ้าเกมของคุณหลุดเมื่อ freeze ให้เปลี่ยนเป็น "throttle" (ใช้ CPU throttling อย่างเดียว)
+  hidden_mode: freeze
+  hidden_delay_seconds: 8.0
+  background_cpu_throttle: 4.0
+  viewed_cpu_throttle: 1.0
+  cache_size_mb: 80
+  mute_audio: true
+  disable_extensions: true
+  ignore_https_errors: false
+  navigation_timeout_ms: 45000
+  default_timeout_ms: 6000
+  login_timeout_seconds: 45.0
+  manual_login_timeout_seconds: 600.0
+  wait_after_navigation_seconds: 1.5
+  extra_args: []
+
+screencast:
+  format: jpeg                  # jpeg | webp (fallback เป็น jpeg ถ้า Chromium ไม่รับ webp)
+  quality: 60
+  max_width: 960
+  max_height: 540
+  max_fps: 6                    # 2-10
+  default_fps: 4
+  every_nth_frame: 1
+
+vault:
+  db_path: data/vault.db
+  key_file: data/secrets/vault.key
+  key_env: NIGHTCAMP_VAULT_KEY
+
+input:
+  backend: cdp                  # cdp | playwright | os (os ต้องติดตั้ง optional extra และไม่เหมาะกับหลายบัญชี)
+  default_hold_ms: 60
+  click_hold_ms: 40
+  type_delay_ms: 18
+  broadcast_min_interval_ms: 25 # หน่วงระหว่างส่ง input ให้แต่ละบัญชีในคิวเดียว
+  broadcast_queue_size: 256
+  macro_timeout_seconds: 20.0
+
+runtime:
+  # URL เกมจริงสำหรับโปรแกรมเดสก์ท็อป; ตั้ง URL เฉพาะบัญชีได้ที่ game_url ของบัญชีนั้น
+  # (simulator ยังใช้ได้ที่ http://127.0.0.1:8765/simulator เมื่อเปิด web worker)
+  game_url: https://play.nightcamp.app/
+  accounts_file: config/accounts.yaml
+  selectors_file: config/selectors.yaml
+  macros_file: config/macros.yaml
+  telemetry_interval_seconds: 2.0
+  max_log_entries: 300
+
+logging:
+  dir: logs
+  file: nightcamp.log
+  level: INFO
+  max_bytes: 5000000
+  backup_count: 5
+  console: true
+
+network:
+  # standalone = worker + local dashboard; worker = agent ไปหา hub; hub = Main PC control hub
+  mode: standalone
+  name: Nightcamp-Worker        # ตั้งชื่อเครื่อง เช่น Ryzen3-GamePC
+  hub_url: null                 # เช่น http://192.168.1.10:8765; เว้นว่าง = ใช้ UDP discovery
+  # hub สร้าง pairing token ให้; worker ต้องใส่ค่าเดียวกัน (หรือ env NIGHTCAMP_PAIRING_TOKEN)
+  pairing_token: ""
+  pairing_token_file: data/secrets/pairing_token.txt
+  discovery_enabled: true
+  discovery_port: 53531
+  discovery_broadcast: 255.255.255.255
+  discovery_timeout_seconds: 4.0
+  reconnect_min_seconds: 1.0
+  reconnect_max_seconds: 30.0
+  request_timeout_seconds: 20.0
+  ws_max_frame_bytes: 4000000
+
+updater:
+  manifest_url: ""              # เว้นว่าง = ปิด; ตัวอย่าง https://downloads.example.com/nightcamp-assistant/manifest.json
+  # GitHub Releases: "owner/repository" — ถ้าตั้งค่านี้ จะตรวจ release ล่าสุดจาก GitHub API
+  # (ต้องมี asset ชื่อ manifest.json + NightcampViewer-<version>.zip ใน release)
+  github_repo: ""
+  channel: stable               # stable | beta
+  check_on_startup: true
+  check_interval_minutes: 360
+  auto_download: false
+  allow_insecure_http: false    # true เฉพาะ dev; localhost ใช้ HTTP ได้อยู่แล้ว
+  request_timeout_seconds: 15.0
+  max_manifest_bytes: 262144
+  max_package_mb: 150
+  max_uncompressed_mb: 400
+  state_dir: data/updates
+  backup_dir: data/updates/backups
+  install_root: ""              # เว้นว่าง = project root (โฟลเดอร์ที่มี launcher.py)

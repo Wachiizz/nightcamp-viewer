@@ -1,0 +1,35 @@
+.venv/
+venv/
+.browsers/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Runtime data, secrets, profiles, logs and updater staging
+data/
+logs/
+backups/
+
+# User-specific working configs created by `launcher.py init`
+config/settings.yaml
+config/accounts.yaml
+config/selectors.yaml
+config/macros.yaml
+.env
+
+# Temporary folders created by installers/tests
+.tmp/
+.tmp-*/
+pip-*/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+

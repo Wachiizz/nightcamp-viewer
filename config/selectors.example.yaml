@@ -1,0 +1,40 @@
+# DOM selectors สำหรับ auto-fill login และการตรวจว่าออนไลน์แล้ว
+# โปรเจกต์นี้ "ไม่ใช้" computer vision/OCR — ถ้า selector ไม่ตรงกับ DOM จริง ให้แก้ไฟล์นี้
+# เปิด DevTools บนหน้า Nightcamp เพื่อตรวจ id/class/name ของช่อง login และ HUD
+
+login_username:
+  - "#username"
+  - "input[name='username']"
+  - "input[type='email']"
+  - "input[name='login']"
+
+login_password:
+  - "#password"
+  - "input[name='password']"
+  - "input[type='password']"
+
+login_submit:
+  - "#login-submit"
+  - "button[type='submit']"
+  - ".login-submit"
+  - "button[name='login']"
+
+login_form:
+  - "#login-form"
+  - "form.login-form"
+  - "form[action*='login']"
+
+captcha:
+  - "iframe[src*='captcha']"
+  - ".captcha"
+  - "[data-captcha]"
+  - "#captcha"
+
+# ต้องเห็น selector ใดselector หนึ่งเมื่อเข้าสู่เกมแล้ว (ใช้ตรวจทั้ง session เดิมและหลังส่ง login)
+# ตัวอย่างนี้ตรงกับ simulator ที่ /simulator; ปรับให้ตรงกับ Nightcamp จริงก่อนใช้งาน
+logged_in:
+  - "#game-root[data-state='playing']"
+  - "#hud"
+  - ".game-hud"
+  - "#game-container canvas"
+

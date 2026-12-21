@@ -1,0 +1,45 @@
+# Nightcamp Assistant — accounts (ไม่จำกัดจำนวน; เพิ่ม/แก้ผ่าน UI หรือ CSV ได้)
+# รหัสผ่านไม่อยู่ในไฟล์นี้ — เก็บเข้ารหัสใน vault (เพิ่มผ่าน UI หรือ `launcher.py vault set`)
+# tags ใช้เลือก target ของ input broadcast เช่น Main, Alt1, TeamA
+accounts:
+  - id: acc01
+    display_name: "Main • Nightcamp"
+    enabled: true
+    role: main
+    username: demo01
+    credential_ref: acc01
+    game_url: null              # null = ใช้ runtime.game_url ใน settings.yaml
+    tags: [Main, TeamA]
+  - id: acc02
+    display_name: "Alt 02"
+    enabled: true
+    role: alt
+    username: demo02
+    credential_ref: acc02
+    game_url: null
+    tags: [Alt1, TeamA]
+  - id: acc03
+    display_name: "Alt 03"
+    enabled: true
+    role: alt
+    username: demo03
+    credential_ref: acc03
+    game_url: null
+    tags: [Alt2, TeamA]
+  - id: acc04
+    display_name: "Alt 04"
+    enabled: true
+    role: alt
+    username: demo04
+    credential_ref: acc04
+    game_url: null
+    tags: [Solo]
+
+# เพิ่มบัญชีที่ 5, 6, 8… ได้ตามต้องการ — ไม่มี MAX_ACCOUNTS ในโค้ด
+# คำสั่ง CSV import (UI หรือ CLI):
+#   python launcher.py accounts import-csv accounts.csv
+# CSV columns: id, display_name, username, password, tags, role, enabled, game_url, credential_ref
+# - username จำเป็น; password ถ้ามีจะถูกเก็บใน vault ทันที
+# - tags คั่นด้วย | หรือ ;
+# - id เว้นว่างได้ ระบบจะสร้างจาก username และเติมเลขให้ไม่ซ้ำ
+
