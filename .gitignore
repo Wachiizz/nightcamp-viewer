@@ -27,6 +27,7 @@ config/macros.yaml
 .tmp-*/
 pip-*/
 dist/
+build/
 
 # IDE / OS
 .idea/

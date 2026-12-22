@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("Nightcamp Viewer")
     app.setApplicationDisplayName("Nightcamp Viewer")
     app.setOrganizationName("Nightcamp Assistant")
-    app.setWindowIcon(QIcon(str(root / "src" / "nightcamp" / "desktop" / "assets" / "logo.svg")))
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "logo.svg")))
     apply_theme(app)
 
     desktop_dir = root / "data" / "desktop"
@@ -129,11 +129,12 @@ def main(argv: list[str] | None = None) -> int:
         window.show()
         _enable_dark_title_bar(window)
         _log.info("Nightcamp Viewer started (accounts=%d, panes=%d)", len(context.accounts()), len(window.panes))
-        try:
-            if context.make_update_manager().confirm_healthy():
-                _log.info("update health confirmed for v%s", __version__)
-        except Exception as exc:
-            _log.warning("confirm update health failed: %s", type(exc).__name__)
+        if not getattr(sys, "frozen", False):
+            try:
+                if context.make_update_manager().confirm_healthy():
+                    _log.info("update health confirmed for v%s", __version__)
+            except Exception as exc:
+                _log.warning("confirm update health failed: %s", type(exc).__name__)
         exit_code = int(app.exec())
         restart_requested = bool(getattr(window, "restart_requested", False))
         _log.info("Nightcamp Viewer closed (code=%s, restart=%s)", exit_code, restart_requested)

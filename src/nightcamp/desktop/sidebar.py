@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import (
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
-from ..core.config import PROJECT_ROOT, AccountConfig
+from ..core.config import AccountConfig
 
 
 def _set_prop(widget: QWidget, name: str, value: str) -> None:
@@ -195,7 +196,7 @@ class Sidebar(QFrame):
         self.rail_logo.setObjectName("RailLogo")
         self.rail_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.rail_logo.setFixedSize(38, 38)
-        pixmap = QPixmap(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "logo.svg"))
+        pixmap = QPixmap(str(Path(__file__).resolve().parent / "assets" / "logo.svg"))
         if pixmap.isNull():
             self.rail_logo.setText("N")
         else:

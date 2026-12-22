@@ -6,8 +6,10 @@ import json
 import logging
 import re
 import shutil
+import sys
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import (
@@ -44,18 +46,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.config import PROJECT_ROOT, AccountConfig
+from ..core.config import AccountConfig
 from ..core.vault import VaultError
 from .context import DesktopContext
 from .sidebar import Sidebar
 
 _log = logging.getLogger("nightcamp.desktop")
+ASSET_DIR = Path(__file__).resolve().parent / "assets"
 
 MAX_RESTORE_PANES = 12
 
 
 def logo_pixmap(size: int) -> QPixmap | None:
-    pixmap = QPixmap(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "logo.svg"))
+    pixmap = QPixmap(str(ASSET_DIR / "logo.svg"))
     if pixmap.isNull():
         return None
     return pixmap.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
@@ -203,7 +206,7 @@ class GamePane(QFrame):
         bar_layout.addStretch(1)
         bar_layout.addWidget(self.state_label)
         self.btn_fill = self._make_button("", "เข้าสู่ระบบด้วยอีเมล/รหัสผ่านจาก vault (ผู้ใช้กดเอง)", self._fill_credentials)
-        self.btn_fill.setIcon(QIcon(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "icons" / "key.svg")))
+        self.btn_fill.setIcon(QIcon(str(ASSET_DIR / "icons" / "key.svg")))
         self.btn_fill.setIconSize(QSize(15, 15))
         self.btn_home = self._make_button("⌂", "กลับหน้าแรกของเกมสำหรับบัญชีนี้", self.go_home)
         self.btn_reload = self._make_button("⟳", "โหลดหน้าใหม่ (F5)", self.reload)
@@ -758,7 +761,7 @@ class MainWindow(QMainWindow):
         self.update_toast: UpdateToast | None = None
 
         self.setWindowTitle("Nightcamp Viewer")
-        self.setWindowIcon(QIcon(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "logo.svg")))
+        self.setWindowIcon(QIcon(str(ASSET_DIR / "logo.svg")))
         self.setMinimumSize(1080, 680)
         self.resize(1500, 900)
 
@@ -814,7 +817,7 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         self.btn_top_updates = QToolButton(area)
         self.btn_top_updates.setObjectName("RoundButton")
-        self.btn_top_updates.setIcon(QIcon(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "icons" / "update.svg")))
+        self.btn_top_updates.setIcon(QIcon(str(ASSET_DIR / "icons" / "update.svg")))
         self.btn_top_updates.setIconSize(QSize(17, 17))
         self.btn_top_updates.setFixedSize(33, 33)
         self.btn_top_updates.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1119,6 +1122,10 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ GitHub Releases updates
     def _setup_updates(self) -> None:
+        if getattr(sys, "frozen", False):
+            self._update_runner = None
+            self.btn_top_updates.setToolTip("เปิดหน้า GitHub Releases — ดาวน์โหลดตัวติดตั้งเวอร์ชันล่าสุด")
+            return
         from .updates import UpdateRunner
 
         self._update_runner = UpdateRunner(self.context, self)
@@ -1165,6 +1172,11 @@ class MainWindow(QMainWindow):
         self.update_toast.raise_()
 
     def _open_updates_dialog(self) -> None:
+        if getattr(sys, "frozen", False):
+            from PySide6.QtGui import QDesktopServices
+
+            QDesktopServices.openUrl(QUrl("https://github.com/Wachiizz/nightcamp-viewer/releases/latest"))
+            return
         from .updates import UpdateDialog
 
         dialog = UpdateDialog(self.context, self)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import socket
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -24,7 +25,7 @@ from pydantic import (
     model_validator,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[3]
 MACRO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 TAG_RE = re.compile(r"^[A-Za-z0-9_\-\u0E00-\u0E7F ]{1,24}$")
 

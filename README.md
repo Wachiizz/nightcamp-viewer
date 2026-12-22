@@ -4,7 +4,17 @@
 
 ![Nightcamp Viewer](docs/desktop-preview.png)
 
-## ใช้งาน
+## ติดตั้งสำหรับแจกให้คนอื่น (ไม่ต้องมี Python)
+
+1. เปิด https://github.com/Wachiizz/nightcamp-viewer/releases/latest
+2. ดาวน์โหลด **`NightcampViewer-Setup-0.3.4.exe`**
+3. ดับเบิลคลิก → Next → Install → เปิดจาก shortcut **Nightcamp Viewer**
+4. เพิ่มบัญชี Nightcamp ของตัวเองผ่าน **เมนู → เพิ่มบัญชีใหม่** หรือ **＋ เพิ่มจอ**
+
+ตัวติดตั้งฝัง Python + QtWebEngine + config ตัวอย่างไว้ครบ; ไม่มีข้อมูลบัญชี/รหัสผ่านของใครติดไป  
+เป็นไฟล์ unsigned — Windows อาจขึ้น SmartScreen ให้กด **More info → Run anyway** ครั้งแรก
+
+## รันจาก source (สำหรับพัฒนา)
 
 1. ครั้งแรก: ดับเบิลคลิก **`Setup.bat`**
 2. เปิดโปรแกรม: ดับเบิลคลิก **`Start.bat`**
