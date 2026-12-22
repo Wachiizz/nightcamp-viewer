@@ -523,8 +523,7 @@ class GamePane(QFrame):
         self.view = view
         self.page = page
         self.stack.addWidget(view)
-        self.loading_overlay.raise_()
-        self.error_overlay.raise_()
+        self.view.raise_()
         try:
             page.setBackgroundColor(QColor("#050b0d"))
         except Exception:
@@ -671,6 +670,10 @@ class GamePane(QFrame):
             self._load_failed = False
             self.loading_overlay.hide()
             self.error_overlay.hide()
+            if self.view is not None:
+                self.view.raise_()
+                if self.property("active") == "true" and self.window().isActiveWindow():
+                    self.view.setFocus(Qt.FocusReason.OtherFocusReason)
             self._set_state("ok")
             return
         url = self.view.url().toString() if self.view is not None else ""
