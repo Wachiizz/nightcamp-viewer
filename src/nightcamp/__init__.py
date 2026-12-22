@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
 APP_NAME = "Nightcamp Assistant"
 
 __all__ = ["APP_NAME", "__version__"]

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nightcamp-assistant"
-version = "0.3.1"
+version = "0.3.2"
 description = "Nightcamp Viewer: a small native desktop multi-view app for Nightcamp."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,7 +27,7 @@ dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-nightcamp = ["desktop/assets/*"]
+nightcamp = ["desktop/assets/*", "desktop/assets/icons/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

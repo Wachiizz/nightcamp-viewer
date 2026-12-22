@@ -23,15 +23,15 @@
 
 ไฟล์นี้จะ:
 - เพิ่ม remote `origin`
-- push branch และ tags (รวม `v0.3.1`) ขึ้น GitHub
+- push branch และ tags (รวม `v0.3.2`) ขึ้น GitHub
 - บันทึก `github_repo` ลงโปรแกรมบนเครื่องนี้อัตโนมัติ
 
 ## ขั้นที่ 3 — รอ GitHub Actions สร้าง Release
 
 1. เปิด `https://github.com/<ชื่อคุณ>/nightcamp-viewer/actions`
 2. รอ workflow **Release Nightcamp Viewer** ทำงานเสร็จ (สีเขียว)
-3. เปิด https://github.com/<ชื่อคุณ>/nightcamp-viewer/releases จะเห็น release `v0.3.1` มีไฟล์:
-   - `NightcampViewer-0.3.1.zip`
+3. เปิด https://github.com/<ชื่อคุณ>/nightcamp-viewer/releases จะเห็น release `v0.3.2` มีไฟล์:
+   - `NightcampViewer-0.3.2.zip`
    - `manifest.json`
 
 ## ขั้นที่ 4 — เครื่องอื่น ๆ (ครั้งเดียว)
@@ -41,7 +41,7 @@
 2. ต่อไปเปิดโปรแกรม ระบบจะตรวจ GitHub Releases เอง; ถ้ามีเวอร์ชันใหม่จะเห็นปุ่ม **มีอัปเดต** ที่แถบซ้าย
 3. กดอัปเดต → ดาวน์โหลดและตรวจ SHA-256 → รีสตาร์ทเพื่อติดตั้ง (ถ้าเวอร์ชันใหม่เปิดไม่ได้จะ rollback คืนเอง)
 
-เครื่องใหม่ที่ยังไม่เคยติดตั้ง: ดาวน์โหลด `NightcampViewer-0.3.1.zip` จาก Releases → แตกไฟล์ → ดับเบิลคลิก `Setup.bat` → `Start.bat` (ครั้งเดียวเหมือนกัน)
+เครื่องใหม่ที่ยังไม่เคยติดตั้ง: ดาวน์โหลด `NightcampViewer-0.3.2.zip` จาก Releases → แตกไฟล์ → ดับเบิลคลิก `Setup.bat` → `Start.bat` (ครั้งเดียวเหมือนกัน)
 
 ## ออกเวอร์ชันใหม่ครั้งต่อไป
 
