@@ -6,6 +6,8 @@
 
 ## ติดตั้งสำหรับแจกให้คนอื่น (ไม่ต้องมี Python)
 
+> **นโยบายตั้งแต่ v0.3.5:** release ใหม่จะเป็น **source เท่านั้น** — ตัวติดตั้ง `NightcampViewer-Setup-0.3.5.exe` เป็นรุ่นสุดท้ายและไม่ถูกอัปเดตอีก
+
 1. เปิด https://github.com/Wachiizz/nightcamp-viewer/releases/latest
 2. ดาวน์โหลด **`NightcampViewer-Setup-0.3.4.exe`**
 3. ดับเบิลคลิก → Next → Install → เปิดจาก shortcut **Nightcamp Viewer**
