@@ -488,7 +488,6 @@ class GamePane(QFrame):
         if self._started:
             return
         self._started = True
-        self.loading_overlay.show()
         self.error_overlay.hide()
         base = self.profile_base
         storage_path = base / "profile"
@@ -636,7 +635,6 @@ class GamePane(QFrame):
         self.loading_overlay._title.setText("กำลังเปิด Nightcamp")  # type: ignore[attr-defined]
         self.loading_overlay._sub.setText(f"{self._title()}  ·  {url}")  # type: ignore[attr-defined]
         self.loading_overlay._progress.setValue(0)  # type: ignore[attr-defined]
-        self.loading_overlay.show()
         self.error_overlay.hide()
         self._set_state("loading")
         if self.view is None:
@@ -650,7 +648,6 @@ class GamePane(QFrame):
             self.go_home()
             return
         self._load_failed = False
-        self.loading_overlay.show()
         self.error_overlay.hide()
         self._set_state("loading")
         self.view.reload()
@@ -661,8 +658,6 @@ class GamePane(QFrame):
         self._auto_login_in_flight = False
         self._auto_login_attempted_at = 0.0
         self._set_state("loading")
-        if self.loading_overlay.isHidden() and not self.error_overlay.isVisible():
-            self.loading_overlay.show()
         self.activated.emit(self.account_id)
 
     def _on_load_progress(self, progress: int) -> None:
