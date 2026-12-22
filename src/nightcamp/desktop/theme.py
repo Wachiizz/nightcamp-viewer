@@ -343,6 +343,10 @@ QPushButton#PanelLinkButton:hover { color: #f4f6fb; }
 QLabel#PanelVersion { color: #4f596c; font-size: 7pt; background: transparent; padding-top: 3px; }
 QLabel#SidebarEmpty { color: #5e6779; font-size: 8pt; padding: 5px 7px; background: transparent; }
 
+
+QLabel#PaneZoom { color: #b8c9ff; font-size: 7.5pt; background: rgba(175,196,255,.10); border-radius: 6px; padding: 1px 5px; }
+QToolButton#PaneButton[lab="true"] { color: #c7bbff; background: rgba(175,160,255,.075); border: 1px solid rgba(175,160,255,.14); }
+
 """
 
 

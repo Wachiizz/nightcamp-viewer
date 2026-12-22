@@ -21,7 +21,16 @@ from PySide6.QtCore import (
     QUrl,
     Signal,
 )
-from PySide6.QtGui import QColor, QCursor, QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import (
+    QColor,
+    QCursor,
+    QDesktopServices,
+    QGuiApplication,
+    QIcon,
+    QKeySequence,
+    QPixmap,
+    QShortcut,
+)
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
     QWebEngineProfile,
@@ -32,6 +41,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMenu,
@@ -79,6 +89,36 @@ def _repolish(widget: QWidget) -> None:
         style.unpolish(widget)
         style.polish(widget)
     widget.update()
+
+
+_LAB_EXPORT_JS = r"""
+(function () {
+  var W = window, N = W.NC, O = N && N.Online, s = O && O.snap && O.snap.self;
+  if (!s || !s.job) { return JSON.stringify({ok: false, error: "not_in_game"}); }
+  var pick = function (o, keys) {
+    var r = {};
+    if (o && typeof o === "object") for (var i = 0; i < keys.length; i++) if (o[keys[i]] !== undefined) r[keys[i]] = o[keys[i]];
+    return r;
+  };
+  var read = function (k) { try { return JSON.parse(W.localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+  var bag = Array.isArray(O.bag) ? O.bag : [], worn = {}, equip = {}, skills = {}, FASH = {hair: 1, fhat: 1, frobe: 1}, k, i;
+  for (k in s.wu || {}) for (i = 0; i < bag.length; i++) if (bag[i] && bag[i].u === s.wu[k]) { worn[k] = pick(bag[i], ["id", "rows", "ref", "g", "taint", "rv", "dm"]); break; }
+  for (k in s.equip || {}) if (s.equip[k] && !FASH[k]) equip[k] = {id: s.equip[k]};
+  for (k in s.skills || {}) { var v = s.skills[k], lv = typeof v === "number" ? v : v && v.lv; if (lv > 0) skills[k] = {lv: lv}; }
+  var auto = null;
+  try { auto = N.Auto && N.Auto.set ? N.Auto.set : read("nightcamp.auto.v1"); } catch (e) { auto = null; }
+  var prem = read("nightcamp.autoprem.v1"), name = String(s.name || "");
+  var f = pick(s, ["job", "lv", "jobLv", "base", "derived", "hotbar", "buffs"]);
+  f.name = name; f.skills = skills; f.equip = equip; f.worn = worn;
+  f.buildLoot = pick(s.buildLoot, ["runes", "keystone", "relics", "relicsOn", "pas", "pas2", "pas3"]);
+  f.auto = pick(auto, ["skills", "skillOnly", "slots", "keepBuffs"]);
+  if (prem && prem[name]) { f.autoPremium = {}; f.autoPremium[name] = pick(prem[name], ["skillMode", "skillOrder"]); }
+  f.at = new Date().toISOString();
+  var pack = {tool: "JAMESMER Build Export", version: 1, at: f.at, me: {name: name, lv: s.lv, jobLv: s.jobLv, job: s.job}, buildFull: f};
+  var code = W.btoa(unescape(encodeURIComponent(JSON.stringify(pack)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return JSON.stringify({ok: true, url: "https://jamesmer.jamessarutj.workers.dev/lab/#m=" + code, name: name});
+})()
+"""
 
 
 def _standard_user_agent(default: str) -> str:
@@ -160,6 +200,7 @@ class GamePane(QFrame):
     activated = Signal(str)
     state_changed = Signal(str, str)
     close_requested = Signal(str)
+    move_requested = Signal(str, int)
 
     def __init__(self, context: DesktopContext, account: AccountConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -208,13 +249,28 @@ class GamePane(QFrame):
         self.btn_fill = self._make_button("", "เข้าสู่ระบบด้วยอีเมล/รหัสผ่านจาก vault (ผู้ใช้กดเอง)", self._fill_credentials)
         self.btn_fill.setIcon(QIcon(str(ASSET_DIR / "icons" / "key.svg")))
         self.btn_fill.setIconSize(QSize(15, 15))
+        self.btn_mute = self._make_button("", "ปิดเสียงของจอนี้", self.toggle_mute)
+        self.btn_mute.setIcon(QIcon(str(ASSET_DIR / "icons" / "sound_on.svg")))
+        self.btn_mute.setIconSize(QSize(15, 15))
+        self.btn_lab = self._make_button("", "ส่งบิลด์ไป Lab (Jamesmer)", self._send_build_to_lab)
+        self.btn_lab.setIcon(QIcon(str(ASSET_DIR / "icons" / "lab.svg")))
+        self.btn_lab.setIconSize(QSize(15, 15))
+        self.btn_lab.setProperty("lab", "true")
         self.btn_home = self._make_button("⌂", "กลับหน้าแรกของเกมสำหรับบัญชีนี้", self.go_home)
         self.btn_reload = self._make_button("⟳", "โหลดหน้าใหม่ (F5)", self.reload)
-        self.btn_close = self._make_button("×", "ปิดหน้าจอนี้ (ไม่ลบบัญชี)", lambda: self.close_requested.emit(self.account_id))
         self.btn_fill.setProperty("key", "true")
-        for button in (self.btn_fill, self.btn_home, self.btn_reload, self.btn_close):
+        self.zoom_label = QLabel("", bar)
+        self.zoom_label.setObjectName("PaneZoom")
+        self.zoom_label.hide()
+        self.btn_more = self._make_button("⋯", "ตัวเลือกของจอนี้", self._show_pane_menu)
+        self._zoom = 1.0
+        self._muted = False
+        for button in (self.btn_fill, self.btn_mute, self.btn_lab, self.btn_home, self.btn_reload):
             button.setFixedSize(25, 25)
             bar_layout.addWidget(button)
+        bar_layout.addWidget(self.zoom_label)
+        bar_layout.addWidget(self.btn_more)
+        self.btn_more.setFixedSize(25, 25)
         outer.addWidget(bar)
 
         self.host = QWidget(self)
@@ -252,6 +308,131 @@ class GamePane(QFrame):
         button.setAutoRaise(True)
         button.clicked.connect(slot)
         return button
+
+    def toggle_mute(self) -> None:
+        self._muted = not self._muted
+        if self.page is not None:
+            self.page.setAudioMuted(self._muted)
+        icon = "sound_off.svg" if self._muted else "sound_on.svg"
+        self.btn_mute.setIcon(QIcon(str(ASSET_DIR / "icons" / icon)))
+        self.btn_mute.setToolTip("เปิดเสียงของจอนี้" if self._muted else "ปิดเสียงของจอนี้")
+
+    def _set_zoom_value(self, value: float) -> None:
+        self._zoom = max(0.5, min(2.0, round(value, 2)))
+        if self.view is not None:
+            self.view.setZoomFactor(self._zoom)
+        self.zoom_label.setText(f"{round(self._zoom * 100)}%")
+        self.zoom_label.setVisible(abs(self._zoom - 1.0) > 0.001)
+
+    def zoom_in(self) -> None:
+        self._set_zoom_value(self._zoom + 0.1)
+
+    def zoom_out(self) -> None:
+        self._set_zoom_value(self._zoom - 0.1)
+
+    def reset_zoom(self) -> None:
+        self._set_zoom_value(1.0)
+
+    def _show_pane_menu(self) -> None:
+        menu = QMenu(self)
+        zoom_in = menu.addAction("ซูมเข้า (+)")
+        zoom_in.setEnabled(self._zoom < 2.0)
+        zoom_in.triggered.connect(self.zoom_in)
+        zoom_out = menu.addAction("ซูมออก (−)")
+        zoom_out.setEnabled(self._zoom > 0.5)
+        zoom_out.triggered.connect(self.zoom_out)
+        reset = menu.addAction(f"รีเซ็ตซูม ({round(self._zoom * 100)}% → 100%)")
+        reset.setEnabled(abs(self._zoom - 1.0) > 0.001)
+        reset.triggered.connect(self.reset_zoom)
+        menu.addSeparator()
+        change_url = menu.addAction("แก้ไข / เปลี่ยน URL ของจอนี้…")
+        change_url.triggered.connect(self._change_url)
+        external = menu.addAction("เปิดในเบราว์เซอร์ภายนอก")
+        external.triggered.connect(self._open_external)
+        move_prev = menu.addAction("ย้ายไปก่อนหน้า")
+        move_prev.triggered.connect(lambda: self.move_requested.emit(self.account_id, -1))
+        move_next = menu.addAction("ย้ายไปถัดไป")
+        move_next.triggered.connect(lambda: self.move_requested.emit(self.account_id, 1))
+        menu.addSeparator()
+        clear_cache = menu.addAction("ล้างแคชของจอนี้…")
+        clear_cache.triggered.connect(self._clear_cache_only)
+        close_action = menu.addAction("ปิดหน้าจอนี้ (ไม่ลบบัญชี)")
+        close_action.triggered.connect(lambda: self.close_requested.emit(self.account_id))
+        menu.exec(QCursor.pos())
+
+    def _change_url(self) -> None:
+        if self.view is None:
+            return
+        current = self.view.url().toString() or self.context.account_url(self.account)
+        text, ok = QInputDialog.getText(self, "เปลี่ยน URL ของจอนี้", "URL ที่จะเปิดในจอนี้:", text=current)
+        if not ok:
+            return
+        url = QUrl(text.strip())
+        if not url.isValid() or url.scheme() not in {"http", "https"} or not url.host():
+            QMessageBox.warning(self, "URL ไม่ถูกต้อง", "กรุณาใส่ URL ที่ขึ้นต้นด้วย http:// หรือ https://")
+            return
+        self.view.setUrl(url)
+
+    def _open_external(self) -> None:
+        if self.view is None or not self.view.url().isValid():
+            return
+        if not QDesktopServices.openUrl(self.view.url()):
+            QMessageBox.information(self, "เปิดเบราว์เซอร์ไม่สำเร็จ", "ลองคัดลอก URL จากหน้าจอนี้ไปเปิดเองครับ")
+
+    def _clear_cache_only(self) -> None:
+        answer = QMessageBox.question(
+            self,
+            "ล้างแคชของจอนี้",
+            "ล้างแคชหน้าเว็บของจอนี้?\n\nคุกกี้ รหัสผ่าน ข้อมูลบัญชี และการตั้งค่าเกมจะไม่ถูกลบ",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        profile = self.page.profile() if self.page is not None else None
+        if profile is not None:
+            profile.clearHttpCache()
+        self.reload()
+
+    def _send_build_to_lab(self) -> None:
+        if self.page is None:
+            return
+        if not self.context.prefs.get("lab_export_ack"):
+            answer = QMessageBox.question(
+                self,
+                "ส่งบิลด์ไป Lab (Jamesmer)",
+                "จะส่งข้อมูลตัวละคร (ชื่อ เลเวล สกิล อุปกรณ์ บิลด์) ไปยังเว็บ Lab ภายนอก\n"
+                "https://jamesmer.jamessarutj.workers.dev/lab/\n\n"
+                "รหัสผ่านและข้อมูล vault จะไม่ถูกส่ง — ดำเนินการต่อ?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            self.context.prefs["lab_export_ack"] = True
+            self.context.save_prefs()
+        self.page.runJavaScript(_LAB_EXPORT_JS, self._on_lab_export_result)
+
+    def _on_lab_export_result(self, result: Any) -> None:
+        data: Any = result
+        if isinstance(result, str):
+            try:
+                data = json.loads(result)
+            except (TypeError, ValueError):
+                data = None
+        if not isinstance(data, dict) or not data.get("ok"):
+            QMessageBox.information(
+                self,
+                "ส่งบิลด์ไป Lab",
+                "ยังอ่านข้อมูลตัวละครไม่ได้ครับ\nกรุณาเข้าเกม Nightcamp และเข้าแมพก่อน แล้วค่อยกดปุ่มขวดทดลองอีกครั้ง",
+            )
+            return
+        url = str(data.get("url", ""))
+        if not url.startswith("https://jamesmer.jamessarutj.workers.dev/"):
+            return
+        if not QDesktopServices.openUrl(QUrl(url)):
+            QGuiApplication.clipboard().setText(url)
+            QMessageBox.information(self, "คัดลอกลิงก์ Lab แล้ว", "เปิด browser ไม่ได้ จึงคัดลอกลิงก์ Lab ไว้ให้แล้ว — เอาไปวางใน browser ได้เลย")
 
     def _build_overlay(self, kind: str) -> QWidget:
         overlay = QWidget(self.host)
@@ -988,6 +1169,7 @@ class MainWindow(QMainWindow):
         pane.activated.connect(self._on_pane_activated)
         pane.state_changed.connect(self._on_pane_state_changed)
         pane.close_requested.connect(self.close_pane)
+        pane.move_requested.connect(self._move_pane)
         self.panes[account_id] = pane
         self.splitter.addWidget(pane)
         self.active_pane_id = account_id
@@ -1010,6 +1192,20 @@ class MainWindow(QMainWindow):
         if delete_profile:
             profile_dir = self.context.profile_dir(account_id)
             QTimer.singleShot(450, lambda path=profile_dir: shutil.rmtree(path, ignore_errors=True))
+
+    def _move_pane(self, account_id: str, delta: int) -> None:
+        if account_id not in self.panes:
+            return
+        ids = list(self.panes.keys())
+        index = ids.index(account_id)
+        target = index + int(delta)
+        if target < 0 or target >= len(ids):
+            return
+        ids[index], ids[target] = ids[target], ids[index]
+        self.panes = {key: self.panes[key] for key in ids}
+        self.splitter.insertWidget(target, self.panes[account_id])
+        self._rebuild_tabs()
+        self._save_session()
 
     def _open_add_pane_menu(self) -> None:
         accounts = self.context.accounts()
