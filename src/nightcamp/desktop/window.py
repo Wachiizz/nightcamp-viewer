@@ -960,12 +960,11 @@ class MainWindow(QMainWindow):
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(0)
-        right_layout.addWidget(self._build_topbar(right))
 
         self.body = QWidget(right)
         self.body.setObjectName("Body")
         body_stack = QStackedLayout(self.body)
-        body_stack.setContentsMargins(22, 0, 24, 0)
+        body_stack.setContentsMargins(22, 10, 24, 0)
         self.splitter = QSplitter(Qt.Orientation.Horizontal, self.body)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setHandleWidth(14)
@@ -1111,16 +1110,6 @@ class MainWindow(QMainWindow):
             parts.append(f"ผิดพลาด {errors}")
         self.status_counts_label.setText("  ·  ".join(parts))
         self.setWindowTitle("Nightcamp Viewer")
-        if hasattr(self, "top_avatar"):
-            accounts = self.context.accounts()
-            initial = ""
-            for account in accounts:
-                if account.id == self.active_pane_id:
-                    initial = (account.display_name or account.id or "N").strip()[:1].upper()
-                    break
-            if not initial and accounts:
-                initial = (accounts[0].display_name or accounts[0].id or "N").strip()[:1].upper()
-            self.top_avatar.setText(initial or "N")
         self._refresh_sidebar_accounts()
 
     def _refresh_sidebar_accounts(self) -> None:
@@ -1339,7 +1328,6 @@ class MainWindow(QMainWindow):
     def _setup_updates(self) -> None:
         if getattr(sys, "frozen", False):
             self._update_runner = None
-            self.btn_top_updates.setToolTip("เปิดหน้า GitHub Releases — ดาวน์โหลดตัวติดตั้งเวอร์ชันล่าสุด")
             return
         from .updates import UpdateRunner
 
@@ -1365,25 +1353,20 @@ class MainWindow(QMainWindow):
             self._set_update_available(False)
 
     def _set_update_available(self, available: bool, version_text: str = "") -> None:
-        if hasattr(self, "top_update_dot"):
-            self.top_update_dot.setVisible(available)
-        if available:
-            text = f"มีอัปเดต v{version_text} — คลิกเพื่อดูรายละเอียด" if version_text else "มีอัปเดตใหม่"
-            self.btn_top_updates.setToolTip(text)
-            if self.update_toast is not None and version_text:
-                self.update_toast.show_update(version_text)
-                self._position_update_toast()
+        if self.update_toast is None:
+            return
+        if available and version_text:
+            self.update_toast.show_update(version_text)
+            self._position_update_toast()
         else:
-            self.btn_top_updates.setToolTip("ตรวจสอบอัปเดตจาก GitHub Releases")
-            if self.update_toast is not None:
-                self.update_toast.hide()
+            self.update_toast.hide()
 
     def _position_update_toast(self) -> None:
         if self.update_toast is None or not self.update_toast.isVisible():
             return
         self.update_toast.adjustSize()
         x = max(12, self.right_panel.width() - self.update_toast.width() - 27)
-        self.update_toast.move(x, 50)
+        self.update_toast.move(x, 14)
         self.update_toast.raise_()
 
     def _open_updates_dialog(self) -> None:
