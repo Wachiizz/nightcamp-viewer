@@ -292,6 +292,57 @@ QMessageBox { background: #0b1322; }
 QMessageBox QLabel { color: #dfe8f8; }
 QMessageBox QPushButton { min-width: 82px; }
 QSplitter::handle { background: transparent; width: 14px; }
+
+/* ── Frost Dual-Rail sidebar ─────────────────────────────────────────── */
+QFrame#Sidebar { background: transparent; border: 0; }
+QFrame#Rail {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #111624, stop:0.5 #0b101a, stop:1 #080c14);
+    border: 0; border-right: 1px solid #171e2d;
+}
+QLabel#RailLogo { background: transparent; }
+QFrame#RailButton { background: transparent; border: 1px solid transparent; border-radius: 13px; }
+QFrame#RailButton:hover { background: rgba(255,255,255,.05); }
+QFrame#RailButton[active="true"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(180,198,255,.22), stop:1 rgba(255,255,255,.04));
+    border: 1px solid rgba(180,198,255,.28);
+}
+QLabel#RailIcon { color: #7888a3; font-size: 15pt; background: transparent; }
+QLabel#RailLabel { color: #77859e; font-size: 6.75pt; font-weight: 500; background: transparent; }
+QFrame#RailButton[active="true"] QLabel#RailIcon { color: #dfe9ff; }
+QFrame#RailButton[active="true"] QLabel#RailLabel { color: #b9c9e9; }
+QFrame#SidePanel {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #121725, stop:0.55 #0c111b, stop:1 #080c14);
+    border: 0; border-right: 1px solid #171e2d;
+}
+QLabel#PanelTitle { color: #f4f6fb; font-size: 14pt; font-weight: 600; background: transparent; }
+QLabel#PanelMeta { color: #8f98ab; font-size: 8pt; background: transparent; }
+QStackedWidget#PanelStack { background: transparent; }
+QFrame#ScreenRow { background: transparent; border: 1px solid transparent; border-radius: 14px; }
+QFrame#ScreenRow:hover { background: rgba(255,255,255,.045); }
+QFrame#ScreenRow[selected="true"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2a3759, stop:0.55 #1a2239, stop:1 #161c2d);
+    border: 1px solid #3c4a6b;
+}
+QLabel#ScreenNumber { color: #0a1120; border-radius: 11px; font-size: 9.5pt; font-weight: 700; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #d5e0ff, stop:1 #b7abff); }
+QLabel#ScreenNumber[tone="mint"] { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #c9f0e3, stop:1 #8bd5c4); }
+QLabel#ScreenName { color: #edf1fb; font-size: 9pt; font-weight: 600; background: transparent; }
+QLabel#ScreenStatus { color: #8f98ab; font-size: 8pt; background: transparent; }
+QToolButton#ScreenMore { background: transparent; border: 0; color: #64718a; font-size: 12pt; padding: 0; }
+QToolButton#ScreenMore:hover { color: #edf1fb; background: rgba(255,255,255,.08); border-radius: 6px; }
+QPushButton#QuickButton {
+    background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); border-radius: 10px;
+    color: #c9d0df; font-size: 8.25pt; padding: 0 4px;
+}
+QPushButton#QuickButton:hover { background: rgba(255,255,255,.07); }
+QPushButton#QuickButton[primary="true"] {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(205,220,255,.19), stop:1 rgba(188,169,255,.12));
+    border-color: rgba(193,210,255,.25); color: #f2f6ff;
+}
+QPushButton#PanelLinkButton { background: transparent; border: 0; color: #8f98ab; font-size: 8pt; padding: 3px 0; }
+QPushButton#PanelLinkButton:hover { color: #f4f6fb; }
+QLabel#PanelVersion { color: #4f596c; font-size: 7pt; background: transparent; padding-top: 3px; }
+QLabel#SidebarEmpty { color: #5e6779; font-size: 8pt; padding: 5px 7px; background: transparent; }
+
 """
 
 

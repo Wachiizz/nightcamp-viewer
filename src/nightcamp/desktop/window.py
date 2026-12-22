@@ -11,20 +11,15 @@ import uuid
 from typing import Any
 
 from PySide6.QtCore import (
-    QAbstractAnimation,
     QByteArray,
-    QEasingCurve,
     QEvent,
-    QParallelAnimationGroup,
-    QPoint,
-    QPropertyAnimation,
     QSize,
     Qt,
     QTimer,
     QUrl,
     Signal,
 )
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
     QWebEngineProfile,
@@ -33,9 +28,6 @@ from PySide6.QtWebEngineCore import (
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
-    QBoxLayout,
-    QButtonGroup,
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -52,10 +44,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__
 from ..core.config import PROJECT_ROOT, AccountConfig
 from ..core.vault import VaultError
 from .context import DesktopContext
+from .sidebar import Sidebar
 
 _log = logging.getLogger("nightcamp.desktop")
 
@@ -157,364 +149,6 @@ def _login_script(username: str, password: str, *, allow_enter: bool) -> str:
         + " return 'idle';"
         + f"}})({json.dumps(username)}, {json.dumps(password)}, {'true' if allow_enter else 'false'})"
     )
-
-
-class AccountCard(QFrame):
-    """A small glass account row; collapses to an avatar-only icon."""
-
-    clicked = Signal(str)
-    close_requested = Signal(str)
-    edit_requested = Signal(str)
-
-    def __init__(self, account: AccountConfig, collapsed: bool = False, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.account = account
-        self.account_id = account.id
-        self._collapsed = collapsed
-        self._number: int | None = None
-        self.setObjectName("AccountCard")
-        self.setProperty("selected", "false")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.customContextMenuRequested.connect(self._show_context_menu)
-        self._layout = QHBoxLayout(self)
-        self._layout.setContentsMargins(9, 8, 9, 8)
-        self._layout.setSpacing(10)
-        self.avatar_wrap = QWidget(self)
-        self.avatar_wrap.setFixedSize(34, 34)
-        self.avatar = QLabel(self.avatar_wrap)
-        self.avatar.setObjectName("AccountAvatar")
-        self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.avatar.setGeometry(0, 0, 34, 34)
-        self.presence = QLabel(self.avatar_wrap)
-        self.presence.setObjectName("AccountPresence")
-        self.presence.setFixedSize(10, 10)
-        self.presence.setGeometry(23, 22, 10, 10)
-        for widget in (self.avatar, self.presence):
-            widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.text_wrap = QWidget(self)
-        text_layout = QVBoxLayout(self.text_wrap)
-        text_layout.setContentsMargins(0, 0, 0, 0)
-        text_layout.setSpacing(1)
-        self.name_label = QLabel("", self.text_wrap)
-        self.name_label.setObjectName("AccountName")
-        self.status_label = QLabel("ยังไม่เปิดหน้าจอ", self.text_wrap)
-        self.status_label.setObjectName("AccountStatus")
-        for widget in (self.text_wrap, self.name_label, self.status_label):
-            widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        text_layout.addWidget(self.name_label)
-        text_layout.addWidget(self.status_label)
-        self.number_label = QLabel("", self)
-        self.number_label.setObjectName("AccountNumber")
-        self.number_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.number_label.setFixedSize(19, 19)
-        self.number_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._layout.addWidget(self.avatar_wrap)
-        self._layout.addWidget(self.text_wrap, 1)
-        self._layout.addWidget(self.number_label)
-        self.set_account(account)
-        self.set_collapsed(collapsed)
-
-    def set_account(self, account: AccountConfig) -> None:
-        self.account = account
-        initial = (account.display_name or account.id or "?").strip()[:1].upper() or "?"
-        self.avatar.setText(initial)
-        self.avatar.setProperty("variant", "primary" if account.role == "main" else "alt")
-        self.name_label.setText(account.display_name or account.id)
-        self.setToolTip(f"{account.display_name or account.id} · @{account.username}\nคลิกเพื่อเปิด/สลับหน้าจอ")
-        _repolish(self.avatar)
-        self.set_number(self._number)
-
-    def set_collapsed(self, collapsed: bool) -> None:
-        self._collapsed = collapsed
-        self.text_wrap.setVisible(not collapsed)
-        self.number_label.setVisible((not collapsed) and self._number is not None)
-        self._layout.setContentsMargins(0, 0, 0, 0) if collapsed else self._layout.setContentsMargins(9, 8, 9, 8)
-        self._layout.setSpacing(0 if collapsed else 10)
-        if collapsed:
-            self.setFixedSize(43, 43)
-            self.avatar_wrap.setFixedSize(32, 32)
-            self.avatar.setGeometry(0, 0, 32, 32)
-            self.presence.setGeometry(21, 20, 10, 10)
-        else:
-            self.setMinimumWidth(0)
-            self.setMaximumWidth(16777215)
-            self.setFixedHeight(55)
-            self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            self.avatar_wrap.setFixedSize(34, 34)
-            self.avatar.setGeometry(0, 0, 34, 34)
-            self.presence.setGeometry(23, 22, 10, 10)
-
-    def set_selected(self, selected: bool) -> None:
-        _set_selected_property(self, selected)
-
-    def set_number(self, number: int | None) -> None:
-        self._number = number
-        if number is not None:
-            self.number_label.setText(str(number))
-        self.number_label.setVisible((not self._collapsed) and number is not None)
-
-    def set_state(self, state: str | None) -> None:
-        if not self.account.enabled:
-            text, presence = "ปิดใช้งาน", "off"
-        elif not state:
-            text, presence = "ยังไม่เปิดหน้าจอ", "off"
-        elif state == "ok":
-            text, presence = "กำลังเล่น", "ok"
-        elif state == "loading":
-            text, presence = "กำลังโหลด…", "warn"
-        elif state == "error":
-            text, presence = "โหลดไม่สำเร็จ", "bad"
-        else:
-            text, presence = "พร้อม", "warn"
-        self.status_label.setText(text)
-        self.presence.setProperty("state", presence)
-        _repolish(self.presence)
-
-    def _show_context_menu(self, position: QPoint) -> None:
-        menu = QMenu(self)
-        open_action = menu.addAction("เปิด / สลับหน้าจอนี้")
-        open_action.triggered.connect(lambda: self.clicked.emit(self.account_id))
-        close_action = menu.addAction("ปิดหน้าจอนี้")
-        close_action.setEnabled(self._number is not None)
-        close_action.triggered.connect(lambda: self.close_requested.emit(self.account_id))
-        menu.addSeparator()
-        edit_action = menu.addAction("แก้ไขบัญชี…")
-        edit_action.triggered.connect(lambda: self.edit_requested.emit(self.account_id))
-        menu.exec(self.mapToGlobal(position))
-
-    def mousePressEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit(self.account_id)
-            event.accept()
-            return
-        super().mousePressEvent(event)
-
-
-class Sidebar(QFrame):
-    """Glass navigation rail; expanded shows accounts, collapsed becomes an icon dock."""
-
-    WIDTH_EXPANDED = 258
-    WIDTH_COLLAPSED = 80
-    toggle_requested = Signal()
-    account_clicked = Signal(str)
-    close_account_requested = Signal(str)
-    edit_account_requested = Signal(str)
-    add_requested = Signal()
-    settings_requested = Signal()
-
-    def __init__(self, collapsed: bool = False, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("Sidebar")
-        self._collapsed = bool(collapsed)
-        self.account_cards: dict[str, AccountCard] = {}
-        self._signature: tuple[Any, ...] | None = None
-        self._width_anim: QParallelAnimationGroup | None = None
-        self.main_layout = QVBoxLayout(self)
-        self.main_layout.setContentsMargins(14, 19, 14, 15)
-        self.main_layout.setSpacing(0)
-
-        self.brand_row = QWidget(self)
-        self.brand_layout = QHBoxLayout(self.brand_row)
-        self.brand_layout.setContentsMargins(3, 0, 3, 0)
-        self.brand_layout.setSpacing(10)
-        self.brand_row.setFixedHeight(58)
-        self.logo_label = QLabel(self.brand_row)
-        self.logo_label.setObjectName("BrandLogo")
-        self.logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.logo_label.setFixedSize(36, 36)
-        pixmap = logo_pixmap(36)
-        if pixmap is None or pixmap.isNull():
-            self.logo_label.setText("NC")
-            self.logo_label.setStyleSheet("color:#afc4ff;font-weight:700;font-size:11pt;")
-        else:
-            self.logo_label.setPixmap(pixmap)
-        self.brand_text = QWidget(self.brand_row)
-        brand_text_layout = QVBoxLayout(self.brand_text)
-        brand_text_layout.setContentsMargins(0, 0, 0, 0)
-        brand_text_layout.setSpacing(0)
-        brand_name = QLabel("Nightcamp", self.brand_text)
-        brand_name.setObjectName("BrandName")
-        brand_sub = QLabel("VIEWER", self.brand_text)
-        brand_sub.setObjectName("BrandSub")
-        brand_text_layout.addWidget(brand_name)
-        brand_text_layout.addWidget(brand_sub)
-        self.btn_toggle = QToolButton(self.brand_row)
-        self.btn_toggle.setObjectName("SidebarToggle")
-        self.btn_toggle.setText("◧")
-        self.btn_toggle.setFixedSize(29, 29)
-        self.btn_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_toggle.setToolTip("ย่อ / ขยาย sidebar (Ctrl+B)")
-        self.btn_toggle.clicked.connect(self.toggle_requested.emit)
-        self.brand_layout.addWidget(self.logo_label)
-        self.brand_layout.addWidget(self.brand_text)
-        self.brand_layout.addStretch(1)
-        self.brand_layout.addWidget(self.btn_toggle)
-        self.main_layout.addWidget(self.brand_row)
-
-        self.section_widget = QWidget(self)
-        section_layout = QHBoxLayout(self.section_widget)
-        section_layout.setContentsMargins(7, 0, 7, 0)
-        section_layout.setSpacing(6)
-        section_title = QLabel("บัญชีที่ผูกไว้", self.section_widget)
-        section_title.setObjectName("SidebarSectionLabel")
-        self.count_label = QLabel("0", self.section_widget)
-        self.count_label.setObjectName("SidebarCount")
-        self.count_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.count_label.setFixedHeight(19)
-        section_layout.addWidget(section_title)
-        section_layout.addStretch(1)
-        section_layout.addWidget(self.count_label)
-        self.main_layout.addWidget(self.section_widget)
-        self.main_layout.addSpacing(8)
-
-        self.accounts_widget = QWidget(self)
-        self.accounts_layout = QVBoxLayout(self.accounts_widget)
-        self.accounts_layout.setContentsMargins(0, 0, 0, 0)
-        self.accounts_layout.setSpacing(6)
-        self.main_layout.addWidget(self.accounts_widget)
-        self.main_layout.addSpacing(5)
-        self.btn_add = QPushButton("＋   เพิ่มบัญชี", self)
-        self.btn_add.setObjectName("AddAccountButton")
-        self.btn_add.setFixedHeight(37)
-        self.btn_add.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_add.clicked.connect(self.add_requested.emit)
-        self.main_layout.addWidget(self.btn_add)
-        self.main_layout.addStretch(1)
-
-        self.footer = QWidget(self)
-        footer_layout = QVBoxLayout(self.footer)
-        footer_layout.setContentsMargins(0, 0, 0, 0)
-        footer_layout.setSpacing(5)
-        self.btn_settings = QPushButton("⚙   ตั้งค่า", self.footer)
-        self.btn_settings.setObjectName("SideNavButton")
-        self.btn_settings.setFixedHeight(36)
-        self.btn_settings.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_settings.clicked.connect(self.settings_requested.emit)
-        self.version_label = QLabel(f"Nightcamp Viewer · v{__version__}", self.footer)
-        self.version_label.setObjectName("SidebarVersion")
-        self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        footer_layout.addWidget(self.btn_settings)
-        footer_layout.addWidget(self.version_label)
-        self.main_layout.addWidget(self.footer)
-        self.set_collapsed(self._collapsed, animate=False)
-
-    @property
-    def collapsed(self) -> bool:
-        return self._collapsed
-
-    def set_collapsed(self, collapsed: bool, *, animate: bool = False) -> None:
-        self._collapsed = bool(collapsed)
-        self._apply_collapsed_visuals()
-        target = self.WIDTH_COLLAPSED if self._collapsed else self.WIDTH_EXPANDED
-        if not animate or not self.isVisible():
-            if self._width_anim is not None:
-                self._width_anim.stop()
-                self._width_anim = None
-            self.setFixedWidth(target)
-            return
-        if self._width_anim is not None:
-            self._width_anim.stop()
-        group = QParallelAnimationGroup(self)
-        start_width = self.width()
-        for prop in (b"minimumWidth", b"maximumWidth"):
-            animation = QPropertyAnimation(self, prop, group)
-            animation.setDuration(240)
-            animation.setStartValue(start_width)
-            animation.setEndValue(target)
-            animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-            group.addAnimation(animation)
-        self._width_anim = group
-        group.finished.connect(lambda: self._finish_width_animation(target))
-        group.start(QAbstractAnimation.DeletionPolicy.KeepWhenStopped)
-
-    def _finish_width_animation(self, target: int) -> None:
-        self.setFixedWidth(target)
-        self._width_anim = None
-
-    def _apply_collapsed_visuals(self) -> None:
-        collapsed = self._collapsed
-        self.brand_text.setVisible(not collapsed)
-        self.section_widget.setVisible(not collapsed)
-        self.version_label.setVisible(not collapsed)
-        if collapsed:
-            self.main_layout.setContentsMargins(0, 18, 0, 15)
-            self.brand_layout.setDirection(QBoxLayout.Direction.TopToBottom)
-            self.brand_layout.setContentsMargins(0, 0, 0, 0)
-            self.brand_layout.setSpacing(10)
-            self.brand_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-            self.brand_row.setFixedHeight(86)
-            self.logo_label.setFixedSize(38, 38)
-            self.btn_toggle.setFixedSize(30, 30)
-            self.btn_add.setText("＋")
-            self.btn_add.setFixedSize(43, 43)
-            self.btn_add.setProperty("collapsed", "true")
-            self.btn_settings.setText("⚙")
-            self.btn_settings.setFixedSize(42, 42)
-            self.btn_settings.setProperty("collapsed", "true")
-            self.accounts_widget.setFixedWidth(43)
-            self.accounts_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        else:
-            self.main_layout.setContentsMargins(14, 19, 14, 15)
-            self.brand_layout.setDirection(QBoxLayout.Direction.LeftToRight)
-            self.brand_layout.setContentsMargins(3, 0, 3, 0)
-            self.brand_layout.setSpacing(10)
-            self.brand_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-            self.brand_row.setFixedHeight(58)
-            self.logo_label.setFixedSize(36, 36)
-            self.btn_toggle.setFixedSize(29, 29)
-            self.btn_add.setText("＋   เพิ่มบัญชี")
-            self.btn_add.setMinimumWidth(0)
-            self.btn_add.setMaximumWidth(16777215)
-            self.btn_add.setFixedHeight(37)
-            self.btn_add.setProperty("collapsed", "false")
-            self.btn_settings.setText("⚙   ตั้งค่า")
-            self.btn_settings.setMinimumWidth(0)
-            self.btn_settings.setMaximumWidth(16777215)
-            self.btn_settings.setFixedHeight(36)
-            self.btn_settings.setProperty("collapsed", "false")
-            self.accounts_widget.setMinimumWidth(0)
-            self.accounts_widget.setMaximumWidth(16777215)
-            self.accounts_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        for card in self.account_cards.values():
-            card.set_collapsed(collapsed)
-        _repolish(self.btn_add)
-        _repolish(self.btn_settings)
-
-    def refresh_accounts(
-        self,
-        accounts: list[AccountConfig],
-        active_id: str | None,
-        pane_states: dict[str, str],
-        pane_numbers: dict[str, int],
-    ) -> None:
-        signature = tuple(
-            (account.id, account.display_name, account.username, account.enabled, account.role) for account in accounts
-        )
-        if signature != self._signature:
-            while self.accounts_layout.count():
-                item = self.accounts_layout.takeAt(0)
-                widget = item.widget()
-                if widget is not None:
-                    widget.setParent(None)
-                    widget.deleteLater()
-            self.account_cards.clear()
-            for account in accounts:
-                card = AccountCard(account, collapsed=self._collapsed, parent=self.accounts_widget)
-                card.clicked.connect(self.account_clicked.emit)
-                card.close_requested.connect(self.close_account_requested.emit)
-                card.edit_requested.connect(self.edit_account_requested.emit)
-                self.accounts_layout.addWidget(card)
-                self.account_cards[account.id] = card
-            self._signature = signature
-        self.count_label.setText(str(len(accounts)))
-        for account in accounts:
-            card = self.account_cards.get(account.id)
-            if card is None:
-                continue
-            card.set_selected(account.id == active_id)
-            card.set_state(pane_states.get(account.id))
-            card.set_number(pane_numbers.get(account.id))
 
 
 class GamePane(QFrame):
@@ -1118,7 +752,6 @@ class MainWindow(QMainWindow):
         self.active_pane_id: str | None = None
         self.layout_mode = "single" if context.prefs.get("layout_mode") == "single" else "multi"
         self.restart_requested = False
-        self._populating_combo = False
         self._shortcuts: list[QShortcut] = []
         self._closing = False
         self._update_runner: Any = None
@@ -1148,7 +781,7 @@ class MainWindow(QMainWindow):
         self.body = QWidget(right)
         self.body.setObjectName("Body")
         body_stack = QStackedLayout(self.body)
-        body_stack.setContentsMargins(26, 4, 27, 0)
+        body_stack.setContentsMargins(22, 0, 24, 0)
         self.splitter = QSplitter(Qt.Orientation.Horizontal, self.body)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setHandleWidth(14)
@@ -1174,35 +807,11 @@ class MainWindow(QMainWindow):
     def _build_topbar(self, parent: QWidget) -> QWidget:
         area = QWidget(parent)
         area.setObjectName("TopArea")
-        area.setFixedHeight(146)
-        layout = QVBoxLayout(area)
-        layout.setContentsMargins(26, 20, 27, 0)
-        layout.setSpacing(0)
-
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(12)
-        title_box = QVBoxLayout()
-        title_box.setContentsMargins(0, 0, 0, 0)
-        title_box.setSpacing(0)
-        eyebrow = QLabel("NIGHTCAMP VIEWER", area)
-        eyebrow.setObjectName("Eyebrow")
-        hero_title = QLabel("ทุกบัญชี ในจอเดียว", area)
-        hero_title.setObjectName("HeroTitle")
-        self.hero_sub = QLabel("", area)
-        self.hero_sub.setObjectName("TopSub")
-        title_box.addWidget(eyebrow)
-        title_box.addSpacing(5)
-        title_box.addWidget(hero_title)
-        title_box.addSpacing(4)
-        title_box.addWidget(self.hero_sub)
-        header.addLayout(title_box)
-        header.addStretch(1)
-
-        actions = QHBoxLayout()
-        actions.setContentsMargins(0, 0, 0, 0)
-        actions.setSpacing(8)
-        actions.setAlignment(Qt.AlignmentFlag.AlignTop)
+        area.setFixedHeight(47)
+        layout = QHBoxLayout(area)
+        layout.setContentsMargins(22, 10, 24, 0)
+        layout.setSpacing(8)
+        layout.addStretch(1)
         self.btn_top_updates = QToolButton(area)
         self.btn_top_updates.setObjectName("RoundButton")
         self.btn_top_updates.setIcon(QIcon(str(PROJECT_ROOT / "src" / "nightcamp" / "desktop" / "assets" / "icons" / "update.svg")))
@@ -1217,88 +826,20 @@ class MainWindow(QMainWindow):
         self.top_update_dot.setGeometry(21, 4, 8, 8)
         self.top_update_dot.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.top_update_dot.hide()
-        self.top_avatar = QLabel("N", area)
-        self.top_avatar.setObjectName("TopAvatar")
-        self.top_avatar.setFixedSize(33, 33)
-        self.top_avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        actions.addWidget(self.btn_top_updates)
-        actions.addWidget(self.top_avatar)
-        header.addLayout(actions)
-        layout.addLayout(header)
-        layout.addSpacing(10)
-
-        toolbar = QHBoxLayout()
-        toolbar.setContentsMargins(0, 0, 0, 0)
-        toolbar.setSpacing(12)
-        for text, color, attr in (
-            ("หน้าจอ", "#82e2b9", "stat_screens"),
-            ("กำลังเล่น", "#82e2b9", "stat_playing"),
-            ("รอ/โหลด", "#ffcf8a", "stat_waiting"),
-        ):
-            stat_widget, value_label = self._make_stat(text, color, area)
-            setattr(self, attr, value_label)
-            toolbar.addWidget(stat_widget)
-        toolbar.addStretch(1)
-
-        toggle = QFrame(area)
-        toggle.setObjectName("LayoutToggle")
-        toggle_layout = QHBoxLayout(toggle)
-        toggle_layout.setContentsMargins(3, 3, 3, 3)
-        toggle_layout.setSpacing(3)
-        toggle.setFixedHeight(33)
-        self.mode_group = QButtonGroup(area)
-        self.mode_group.setExclusive(True)
-        self.mode_buttons: dict[str, QPushButton] = {}
-        for mode, label, tip in (
-            ("multi", "หลายจอ", "แสดงทุกบัญชีที่เปิดอยู่เคียงข้างกัน"),
-            ("single", "จอเดียว", "แสดงบัญชีเดียวเต็มพื้นที่; เลือกบัญชีจาก dropdown หรือ sidebar"),
-        ):
-            button = QPushButton(label, toggle)
-            button.setObjectName("SegmentButton")
-            button.setCheckable(True)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setToolTip(tip)
-            button.clicked.connect(lambda checked=False, value=mode: self.set_layout_mode(value))
-            self.mode_group.addButton(button)
-            toggle_layout.addWidget(button)
-            self.mode_buttons[mode] = button
-        self.mode_buttons[self.layout_mode].setChecked(True)
-        toolbar.addWidget(toggle)
-        self.single_combo = QComboBox(area)
-        self.single_combo.setObjectName("SingleAccountCombo")
-        self.single_combo.setMinimumWidth(170)
-        self.single_combo.setFixedHeight(32)
-        self.single_combo.setToolTip("เลือกบัญชีที่จะแสดงในโหมดจอเดียว")
-        self.single_combo.currentIndexChanged.connect(self._on_single_combo_changed)
-        self.single_combo.hide()
-        toolbar.addWidget(self.single_combo)
         self.btn_more = QPushButton("⋯", area)
         self.btn_more.setObjectName("MoreMenuButton")
         self.btn_more.setFixedSize(32, 32)
         self.btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_more.setToolTip("ตัวเลือกเพิ่มเติม: จัดวางหน้าจอ · โหลดทุกจอ · เพิ่มหน้าจอ · จัดการบัญชี · ตั้งค่า")
+        self.btn_more.setToolTip("ตัวเลือกเพิ่มเติม")
         self.btn_more.clicked.connect(self._show_top_menu)
-        toolbar.addWidget(self.btn_more)
-        layout.addLayout(toolbar)
-        layout.addStretch(1)
+        self.top_avatar = QLabel("N", area)
+        self.top_avatar.setObjectName("TopAvatar")
+        self.top_avatar.setFixedSize(33, 33)
+        self.top_avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.btn_top_updates)
+        layout.addWidget(self.btn_more)
+        layout.addWidget(self.top_avatar)
         return area
-
-    def _make_stat(self, text: str, color: str, parent: QWidget) -> tuple[QWidget, QLabel]:
-        widget = QWidget(parent)
-        layout = QHBoxLayout(widget)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        dot = QLabel("●", widget)
-        dot.setObjectName("StatDot")
-        dot.setStyleSheet(f"color:{color}; background:transparent;")
-        value = QLabel("0", widget)
-        value.setObjectName("StatValue")
-        label = QLabel(text, widget)
-        label.setObjectName("StatText")
-        layout.addWidget(dot)
-        layout.addWidget(value)
-        layout.addWidget(label)
-        return widget, value
 
     def _show_top_menu(self) -> None:
         menu = QMenu(self)
@@ -1317,7 +858,7 @@ class MainWindow(QMainWindow):
         updates.triggered.connect(self._open_updates_dialog)
         settings = menu.addAction("ตั้งค่า…")
         settings.triggered.connect(self._open_settings)
-        menu.exec(self.btn_more.mapToGlobal(QPoint(0, self.btn_more.height() + 4)))
+        menu.exec(QCursor.pos())
 
     def _build_status_bar(self, parent: QWidget) -> QWidget:
         bar = QFrame(parent)
@@ -1339,7 +880,7 @@ class MainWindow(QMainWindow):
     def set_layout_mode(self, mode: str) -> None:
         if mode not in {"multi", "single"}:
             return
-        if mode == self.layout_mode and self.mode_buttons.get(mode) and self.mode_buttons[mode].isChecked():
+        if mode == self.layout_mode:
             return
         self.layout_mode = mode
         self.context.prefs["layout_mode"] = mode
@@ -1347,16 +888,9 @@ class MainWindow(QMainWindow):
         self._apply_layout_mode()
 
     def _apply_layout_mode(self, *, initial: bool = False) -> None:
-        if not hasattr(self, "mode_buttons"):
-            return
-        button = self.mode_buttons.get(self.layout_mode)
-        if button is not None and not button.isChecked():
-            button.setChecked(True)
         single = self.layout_mode == "single"
-        if hasattr(self, "single_combo"):
-            self.single_combo.setVisible(single)
+        self.sidebar.set_layout_mode_ui(self.layout_mode)
         self._apply_single_visibility()
-        self._refresh_single_combo()
         self._update_status_summary()
         if not single and not initial:
             QTimer.singleShot(0, self.equalize_panes)
@@ -1365,37 +899,6 @@ class MainWindow(QMainWindow):
         single = self.layout_mode == "single"
         for account_id, pane in self.panes.items():
             pane.setVisible((not single) or account_id == self.active_pane_id)
-
-    def _refresh_single_combo(self) -> None:
-        if not hasattr(self, "single_combo"):
-            return
-        self._populating_combo = True
-        try:
-            self.single_combo.blockSignals(True)
-            self.single_combo.clear()
-            for account in self.context.accounts():
-                label = account.display_name or account.id
-                if not account.enabled:
-                    label += " (ปิดใช้งาน)"
-                self.single_combo.addItem(label, account.id)
-            index = self.single_combo.findData(self.active_pane_id)
-            if index >= 0:
-                self.single_combo.setCurrentIndex(index)
-            self.single_combo.setEnabled(bool(self.context.accounts()))
-            self.single_combo.blockSignals(False)
-        finally:
-            self._populating_combo = False
-
-    def _on_single_combo_changed(self, index: int) -> None:
-        if self._populating_combo or self.layout_mode != "single":
-            return
-        account_id = self.single_combo.itemData(index)
-        if not isinstance(account_id, str) or not account_id:
-            return
-        if account_id in self.panes:
-            self._set_active(account_id, focus=True)
-        else:
-            self.open_pane(account_id)
 
     def _on_pane_state_changed(self, account_id: str, state: str) -> None:
         self._update_status_summary()
@@ -1407,7 +910,6 @@ class MainWindow(QMainWindow):
         ready = states.count("ok")
         loading = states.count("loading")
         errors = states.count("error")
-        waiting = max(0, len(states) - ready)
         if self.active_pane_id and self.active_pane_id in self.panes:
             active = self.panes[self.active_pane_id]
             host = QUrl(self.context.account_url(active.account)).host() or "—"
@@ -1423,13 +925,6 @@ class MainWindow(QMainWindow):
             parts.append(f"ผิดพลาด {errors}")
         self.status_counts_label.setText("  ·  ".join(parts))
         self.setWindowTitle("Nightcamp Viewer")
-        if hasattr(self, "stat_screens"):
-            self.stat_screens.setText(str(len(self.panes)))
-            self.stat_playing.setText(str(ready))
-            self.stat_waiting.setText(str(waiting))
-        if hasattr(self, "hero_sub"):
-            accounts = self.context.accounts()
-            self.hero_sub.setText(f"{len(accounts)} บัญชี · {ready} กำลังเล่น · {waiting} รอ/โหลด")
         if hasattr(self, "top_avatar"):
             accounts = self.context.accounts()
             initial = ""
@@ -1468,7 +963,6 @@ class MainWindow(QMainWindow):
         for pane_account_id, pane in self.panes.items():
             pane.set_active(pane_account_id == account_id)
         self._apply_single_visibility()
-        self._refresh_single_combo()
         self._update_status_summary()
         if focus and account_id is not None:
             self.panes[account_id].focus_view()
@@ -1514,13 +1008,6 @@ class MainWindow(QMainWindow):
 
     def _open_add_pane_menu(self) -> None:
         accounts = self.context.accounts()
-        if not accounts:
-            QMessageBox.information(
-                self,
-                "ยังไม่มีบัญชี",
-                "เพิ่มบัญชีแรกก่อนครับ — กด “เพิ่ม” ที่แถบด้านซ้าย หรือปุ่ม “เพิ่มบัญชีใหม่”",
-            )
-            return
         available = [account for account in accounts if account.id not in self.panes]
         menu = QMenu(self)
         if available:
@@ -1531,15 +1018,14 @@ class MainWindow(QMainWindow):
                     label += "  (ปิดใช้งาน)"
                 action = menu.addAction(label)
                 action.triggered.connect(lambda checked=False, aid=account.id: self.open_pane(aid))
-        else:
+        elif accounts:
             menu.addAction("ทุกบัญชีแสดงอยู่แล้ว").setEnabled(False)
-        menu.addSeparator()
-        menu.addAction("จัดการบัญชี…", self._manage_accounts)
-        if hasattr(self, "btn_more"):
-            position = self.btn_more.mapToGlobal(QPoint(0, self.btn_more.height() + 6))
         else:
-            position = self.mapToGlobal(QPoint(self.width() // 2, 180))
-        menu.exec(position)
+            menu.addAction("ยังไม่มีบัญชี").setEnabled(False)
+        menu.addSeparator()
+        menu.addAction("เพิ่มบัญชีใหม่…", self._add_account)
+        menu.addAction("จัดการบัญชี…", self._manage_accounts)
+        menu.exec(QCursor.pos())
 
     def equalize_panes(self) -> None:
         if self.layout_mode == "single":
@@ -1568,7 +1054,11 @@ class MainWindow(QMainWindow):
         self.sidebar.account_clicked.connect(self._open_or_focus_account)
         self.sidebar.close_account_requested.connect(self.close_pane)
         self.sidebar.edit_account_requested.connect(self._edit_account)
-        self.sidebar.add_requested.connect(self._add_account)
+        self.sidebar.add_pane_requested.connect(self._open_add_pane_menu)
+        self.sidebar.reload_all_requested.connect(self.reload_all)
+        self.sidebar.manage_accounts_requested.connect(self._manage_accounts)
+        self.sidebar.layout_mode_requested.connect(self.set_layout_mode)
+        self.sidebar.menu_requested.connect(self._show_top_menu)
         self.sidebar.settings_requested.connect(self._open_settings)
 
     def _toggle_sidebar(self) -> None:
@@ -1671,7 +1161,7 @@ class MainWindow(QMainWindow):
             return
         self.update_toast.adjustSize()
         x = max(12, self.right_panel.width() - self.update_toast.width() - 27)
-        self.update_toast.move(x, 88)
+        self.update_toast.move(x, 50)
         self.update_toast.raise_()
 
     def _open_updates_dialog(self) -> None:
@@ -1784,4 +1274,4 @@ class MainWindow(QMainWindow):
         self._focus_active()
 
 
-__all__ = ["AccountCard", "GamePane", "MainWindow", "Sidebar", "UpdateToast", "logo_pixmap"]
+__all__ = ["GamePane", "MainWindow", "Sidebar", "UpdateToast", "logo_pixmap"]
