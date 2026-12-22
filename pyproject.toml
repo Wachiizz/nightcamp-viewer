@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nightcamp-assistant"
-version = "0.3.4"
+version = "0.3.5"
 description = "Nightcamp Viewer: a small native desktop multi-view app for Nightcamp."
 readme = "README.md"
 requires-python = ">=3.11"

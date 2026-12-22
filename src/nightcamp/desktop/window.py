@@ -856,6 +856,8 @@ class MainWindow(QMainWindow):
         add_pane.triggered.connect(self._open_add_pane_menu)
         accounts = menu.addAction("จัดการบัญชี…")
         accounts.triggered.connect(self._manage_accounts)
+        shortcuts = menu.addAction("คีย์ลัด…")
+        shortcuts.triggered.connect(self._open_shortcuts_dialog)
         menu.addSeparator()
         updates = menu.addAction("ตรวจสอบอัปเดต…")
         updates.triggered.connect(self._open_updates_dialog)
@@ -1112,13 +1114,30 @@ class MainWindow(QMainWindow):
                 self.open_pane(account_id)
 
     def _open_settings(self) -> None:
-        from .dialogs import SettingsDialog
+        from .settings_dialogs import SettingsDialog
 
         dialog = SettingsDialog(self.context, self)
         dialog.exec()
+        action = dialog.action_requested
         if self.update_toast is not None:
             self.update_toast.hide()
+        if action == "accounts":
+            self._manage_accounts()
+        elif action == "add_account":
+            self._add_account()
+        elif action == "shortcuts":
+            self._open_shortcuts_dialog()
+        elif action == "updates":
+            self._open_updates_dialog()
         QTimer.singleShot(500, self._auto_check_updates)
+
+    def _open_shortcuts_dialog(self) -> None:
+        from .settings_dialogs import ShortcutsDialog
+
+        ShortcutsDialog(self).exec()
+
+    def _toggle_layout_mode(self) -> None:
+        self.set_layout_mode("single" if self.layout_mode == "multi" else "multi")
 
     # ------------------------------------------------------------------ GitHub Releases updates
     def _setup_updates(self) -> None:
@@ -1256,6 +1275,20 @@ class MainWindow(QMainWindow):
         sidebar_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         sidebar_shortcut.activated.connect(self._toggle_sidebar)
         self._shortcuts.append(sidebar_shortcut)
+        for sequence, handler in (
+            ("Ctrl+R", self._reload_active),
+            ("Ctrl+Shift+R", self.reload_all),
+            ("Ctrl+D", self._toggle_layout_mode),
+            ("Ctrl+N", self._open_add_pane_menu),
+            ("Ctrl+Shift+A", self._add_account),
+            ("Ctrl+,", self._open_settings),
+            ("Ctrl+Shift+U", self._open_updates_dialog),
+            ("F1", self._open_shortcuts_dialog),
+        ):
+            shortcut = QShortcut(QKeySequence(sequence), self)
+            shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+            shortcut.activated.connect(handler)
+            self._shortcuts.append(shortcut)
 
     def _save_geometry(self) -> None:
         try:
