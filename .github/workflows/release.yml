@@ -28,6 +28,27 @@ jobs:
           $channel = if ($version.Contains('-')) { 'beta' } else { 'stable' }
           python tools/build_release.py --version $version --channel $channel --notes "Nightcamp Viewer $version — release assets built by GitHub Actions"
 
+      - name: Build WebView2 edition and update manifest
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $refs = @('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll','/r:System.IO.Compression.FileSystem.dll','/r:Microsoft.Web.WebView2.Core.dll','/r:Microsoft.Web.WebView2.WinForms.dll','/r:System.Runtime.dll')
+          Push-Location webview2
+          & $csc /nologo /target:winexe /platform:x64 /win32icon:icon.ico /out:NightcampViewerWV2.exe @refs src\*.cs
+          if ($LASTEXITCODE -ne 0) { throw 'WebView2 build failed' }
+          Pop-Location
+          $pkg = 'dist\wv2pkg'
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item 'webview2\NightcampViewerWV2.exe','webview2\Microsoft.Web.WebView2.Core.dll','webview2\Microsoft.Web.WebView2.WinForms.dll','webview2\WebView2Loader.dll','webview2\icon.png' $pkg
+          Copy-Item 'webview2\runtimes' $pkg -Recurse
+          $zip = "dist\NightcampViewerWV2-$version.zip"
+          if (Test-Path $zip) { Remove-Item $zip }
+          Compress-Archive -Path "$pkg\*" -DestinationPath $zip -CompressionLevel Optimal
+          $manifest = @{ version=$version; url="NightcampViewerWV2-$version.zip"; sha256=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(); size=(Get-Item $zip).Length } | ConvertTo-Json
+          Set-Content -Path 'dist\webview2-manifest.json' -Value $manifest -Encoding utf8NoBOM
+
       - name: Publish GitHub Release
         shell: pwsh
         env:
@@ -36,7 +57,7 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $version = $tag.TrimStart('v')
           $zip = Get-ChildItem dist -Filter 'NightcampViewer-*.zip' | Select-Object -First 1
-          $args = @('release', 'create', $tag, $zip.FullName, 'dist\manifest.json', '--title', "Nightcamp Viewer $tag", '--generate-notes')
+          $wvzip = Get-ChildItem dist -Filter 'NightcampViewerWV2-*.zip' | Select-Object -First 1
+          $args = @('release', 'create', $tag, $zip.FullName, 'dist\manifest.json', $wvzip.FullName, 'dist\webview2-manifest.json', '--title', "Nightcamp Viewer $tag", '--generate-notes')
           if ($version.Contains('-')) { $args += '--prerelease' }
           gh @args
-

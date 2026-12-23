@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -50,7 +50,7 @@ namespace NightcampViewer
 
     class MainForm : Form
     {
-        public const string Version = "0.4.1";
+        public const string Version = "0.4.2";
         public readonly ToolTip Tip = new ToolTip();
 
         AppState St;
@@ -121,6 +121,16 @@ namespace NightcampViewer
                 foreach (PaneView v in Views) if (!v.P.IsLab) v.Start();
                 RefreshHeaders();
                 UpdateList();
+                System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
+                updateTimer.Interval = 3500;
+                updateTimer.Tick += async delegate
+                {
+                    updateTimer.Stop();
+                    updateTimer.Dispose();
+                    await Task.Delay(300);
+                    Updater.Check(this, true);
+                };
+                updateTimer.Start();
             };
             FormClosing += delegate { SaveState(); };
 
@@ -302,6 +312,7 @@ namespace NightcampViewer
             mainMenu.Items.Add("ตั้งลิงก์ห้องแล็บ...", null, delegate { SetLabUrl(); });
             mainMenu.Items.Add("คีย์ลัดทั้งหมด", null, delegate { ShowKeys(); });
             mainMenu.Items.Add("ตรวจสถิติ RAM/CPU และห้องแล็บ (วินิจฉัย)", null, delegate { ShowStatsDiag(); });
+            mainMenu.Items.Add("ตรวจสอบอัปเดต...", null, delegate { Updater.Check(this, false); });
             mainMenu.Items.Add("เปิดโฟลเดอร์ข้อมูล", null, delegate { try { Process.Start(Paths.Root); } catch (Exception) { } });
             mainMenu.Items.Add(new ToolStripSeparator());
             mainMenu.Items.Add("เกี่ยวกับ", null, delegate { About(); });

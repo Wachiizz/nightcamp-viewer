@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 setlocal
 cd /d "%~dp0"
 set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -9,7 +9,7 @@ if not exist "%CSC%" (
   exit /b 1
 )
 set "FACADE=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\System.Runtime.dll"
-set "REFS=/r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll"
+set "REFS=/r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll"
 if exist "%FACADE%" set "REFS=%REFS% /r:%FACADE%"
 "%CSC%" /nologo /target:winexe /platform:x64 /win32icon:icon.ico /out:NightcampViewerWV2.exe %REFS% src\*.cs
 if errorlevel 1 (
@@ -19,5 +19,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Build OK: MeowView.exe
+echo Build OK: NightcampViewerWV2.exe
 pause
