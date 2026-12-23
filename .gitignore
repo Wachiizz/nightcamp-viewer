@@ -1,41 +1,9 @@
-.venv/
-venv/
-.browsers/
-__pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-.coverage
-htmlcov/
+# Nightcamp Viewer (WebView2) runtime/build output
+webview2/data/
+webview2/*.exe
 
-# Runtime data, secrets, profiles, logs and updater staging
-data/
-logs/
-backups/
-
-# User-specific working configs created by `launcher.py init`
-config/settings.yaml
-config/accounts.yaml
-config/selectors.yaml
-config/macros.yaml
-.env
-
-# Temporary folders created by installers/tests
-.tmp/
-.tmp-*/
-pip-*/
-dist/
-build/
-
-# IDE / OS
+# Editors / OS
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
-
-# WebView2 build output (source + build.bat tracked)
-webview2/*.exe
-
-webview2/data/

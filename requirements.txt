@@ -1,7 +1,0 @@
-pydantic>=2.8,<3
-cryptography>=43
-PyYAML>=6
-PySide6-Essentials==6.12.1
-PySide6-Addons==6.12.1
-PySide6-WebEngine==6.12.1.140
-shiboken6==6.12.1

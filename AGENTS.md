@@ -1,18 +1,12 @@
-# Release policy — owner preference
+# Release policy — Nightcamp Viewer (WebView2)
 
-From **v0.3.5** onward (recorded 2026-12-22):
+The project is now the C# WinForms + Microsoft Edge WebView2 edition under `webview2/`.
+The old Python/PySide6 version has been removed from the repository (it remains in git history).
 
-- Release **source only**: bump `__version__`, commit, tag `vX.Y.Z`, push `main --tags`.
-- GitHub Actions builds/publishes `NightcampViewer-X.Y.Z.zip` + `manifest.json`; that is the only release asset to update.
-- **Do NOT rebuild, bump, or upload the Windows installer `.exe` again.** `NightcampViewer-Setup-0.3.5.exe` on the v0.3.5 release is the final installer and stays untouched.
-- Do not spend time on PyInstaller / Inno Setup / installer rebuilds unless the owner explicitly reverses this instruction.
-- The owner uses the source version (`Start.bat`) with in-app auto-update; the installer is only a frozen copy for sharing as-is.
-
-## WebView2 update channel (added 2026-12-23)
-
-- The owner requested a C# WinForms + WebView2 edition with auto-update: `webview2/`.
-- For tags from v0.4.2 onward the release workflow also builds and uploads
-  `NightcampViewerWV2-<version>.zip` and `webview2-manifest.json`.
-- Bump `MainForm.Version` in `webview2/src/MainForm.cs` for every WebView2 release.
-- Keep the old Python source zip/manifest too. No Windows installer rebuilds.
-- WebView2 data is stored locally in `webview2/data/` and must be preserved by updates.
+- Bump `MainForm.Version` in `webview2/src/MainForm.cs` for every release, then commit, tag `vX.Y.Z`, push `main --tags`.
+- GitHub Actions (windows-latest) builds the WebView2 edition and uploads:
+  - `NightcampViewerWV2-<version>.zip`
+  - `webview2-manifest.json`
+- The app auto-updates from GitHub Releases: checks the latest release, downloads the zip, verifies SHA-256, backs up old app files under `webview2/data/updates/`, swaps files, and restarts. User data in `webview2/data/` must always be preserved.
+- Do not recreate the old Python source release zip/manifest or the old Qt/PySide6 installer. No Setup.exe rebuilds.
+- The exe and runtime files are built locally with `webview2/build.bat` or by GitHub Actions; `webview2/*.exe` and `webview2/data/` are gitignored.

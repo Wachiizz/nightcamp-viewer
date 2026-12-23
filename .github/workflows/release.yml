@@ -1,4 +1,4 @@
-name: Release Nightcamp Viewer
+name: Release Nightcamp Viewer (WebView2)
 
 on:
   push:
@@ -14,19 +14,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-
-      - name: Build release zip and manifest
-        shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}"
-          $version = $tag.TrimStart('v')
-          $channel = if ($version.Contains('-')) { 'beta' } else { 'stable' }
-          python tools/build_release.py --version $version --channel $channel --notes "Nightcamp Viewer $version — release assets built by GitHub Actions"
 
       - name: Build WebView2 edition and update manifest
         shell: pwsh
@@ -56,8 +43,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $version = $tag.TrimStart('v')
-          $zip = Get-ChildItem dist -Filter 'NightcampViewer-*.zip' | Select-Object -First 1
-          $wvzip = Get-ChildItem dist -Filter 'NightcampViewerWV2-*.zip' | Select-Object -First 1
-          $args = @('release', 'create', $tag, $zip.FullName, 'dist\manifest.json', $wvzip.FullName, 'dist\webview2-manifest.json', '--title', "Nightcamp Viewer $tag", '--generate-notes')
+          $zip = Get-ChildItem dist -Filter 'NightcampViewerWV2-*.zip' | Select-Object -First 1
+          $args = @('release', 'create', $tag, $zip.FullName, 'dist\webview2-manifest.json', '--title', "Nightcamp Viewer $tag", '--generate-notes')
           if ($version.Contains('-')) { $args += '--prerelease' }
           gh @args
