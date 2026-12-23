@@ -64,3 +64,8 @@
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check src tools tests launcher_desktop.py launcher.py
 ```
+
+
+## WebView2 engine (v0.4.0)
+
+รุ่นใหม่ย้ายเอนจินเป็น Microsoft Edge WebView2 อยู่ที่โฟลเดอร์ `webview2/` — เปิด `webview2/NightcampViewerWV2.exe` (build ใหม่ได้ด้วย `webview2/build.bat`) โทนสีและไอคอน Nightcamp เดิม ข้อมูลอยู่ที่ `%LOCALAPPDATA%\NightcampViewerWV2`

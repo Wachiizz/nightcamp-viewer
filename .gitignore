@@ -34,3 +34,6 @@ build/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# WebView2 build output (source + build.bat tracked)
+webview2/*.exe
