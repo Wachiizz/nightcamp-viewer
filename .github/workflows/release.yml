@@ -17,6 +17,9 @@ jobs:
 
       - name: Build WebView2 edition and update manifest
         shell: pwsh
+        env:
+          CODE_SIGN_PFX_BASE64: ${{ secrets.CODE_SIGN_PFX_BASE64 }}
+          CODE_SIGN_PFX_PASSWORD: ${{ secrets.CODE_SIGN_PFX_PASSWORD }}
         run: |
           $tag = "${{ github.ref_name }}"
           $version = $tag.TrimStart('v')
@@ -26,6 +29,23 @@ jobs:
           & $csc /nologo /target:winexe /platform:x64 /win32icon:icon.ico /out:NightcampViewerWV2.exe @refs src\*.cs
           if ($LASTEXITCODE -ne 0) { throw 'WebView2 build failed' }
           Pop-Location
+          if ($env:CODE_SIGN_PFX_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'nightcamp-sign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODE_SIGN_PFX_BASE64))
+            $pfRoot = [Environment]::GetFolderPath('ProgramFilesX86')
+            $signtool = Get-ChildItem -Path (Join-Path $pfRoot 'Windows Kits\10\bin') -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw 'signtool.exe not found' }
+            & $signtool sign /fd SHA256 /f $pfx /p $env:CODE_SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 'webview2\NightcampViewerWV2.exe'
+            if ($LASTEXITCODE -ne 0) { throw 'signtool sign failed' }
+            & $signtool verify /pa /v 'webview2\NightcampViewerWV2.exe'
+            if ($LASTEXITCODE -ne 0) { throw 'signtool verify failed' }
+            Remove-Item -LiteralPath $pfx -Force
+            Write-Host 'Code signing OK'
+          } else {
+            Write-Host 'Code signing skipped (secrets.CODE_SIGN_PFX_BASE64 is not configured)'
+          }
           $pkg = 'dist\wv2pkg'
           New-Item -ItemType Directory -Force $pkg | Out-Null
           Copy-Item 'webview2\NightcampViewerWV2.exe','webview2\Microsoft.Web.WebView2.Core.dll','webview2\Microsoft.Web.WebView2.WinForms.dll','webview2\WebView2Loader.dll','webview2\icon.png' $pkg

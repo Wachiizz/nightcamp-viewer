@@ -29,3 +29,21 @@
 - อัปเดตเวอร์ชัน: แก้ `MainForm.Version` ใน `webview2\src\MainForm.cs` → commit → tag `vX.Y.Z` → push
 - GitHub Actions จะ build `NightcampViewerWV2-X.Y.Z.zip` + `webview2-manifest.json` และแนบใน Release ให้อัตโนมัติ
 - ไม่มี installer (Setup.exe); แจกเป็น zip หรือ build เอง
+
+## Code signing (optional)
+
+ถ้ามี code-signing certificate (`PFX`) สามารถเซ็น exe ได้ก่อนแพ็ก/ปล่อย:
+
+**Build ในเครื่อง (PowerShell):**
+```powershell
+$env:NIGHTCAMP_SIGN_PFX = 'C:\path\to\certificate.pfx'
+$env:NIGHTCAMP_SIGN_PASSWORD = 'password'
+.\webview2\build.bat
+```
+`build.bat` จะเรียกร้อง `webview2\sign.ps1` ใช้ `signtool` (ต้องมี Windows SDK) sign + timestamp + verify ให้; ถ้าไม่ได้ตั้ง env จะ build เป็น unsigned ตามเดิม
+
+**GitHub Actions:** ตั้ง repository secrets
+- `CODE_SIGN_PFX_BASE64` = ไฟล์ PFX เข้ารหัสแบบ base64
+- `CODE_SIGN_PFX_PASSWORD` = รหัสผ่าน PFX
+
+workflow จะ sign `webview2\NightcampViewerWV2.exe` ก่อนบีบ zip และสร้าง manifest; ถ้าไม่มี secret จะข้ามขั้นตอนนี้
