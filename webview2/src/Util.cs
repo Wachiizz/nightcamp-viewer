@@ -125,7 +125,7 @@ namespace NightcampViewer
 
     static class Paths
     {
-        public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NightcampViewerWV2");
+        public static readonly string Root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
         public static readonly string StateFile = Path.Combine(Root, "state.json");
         public static readonly string Profiles = Path.Combine(Root, "profiles");
         public static readonly string LogFile = Path.Combine(Root, "error.log");

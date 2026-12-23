@@ -1,4 +1,4 @@
-Nightcamp Viewer (WebView2)  v0.4.0
+Nightcamp Viewer (WebView2)  v0.4.1
 ===================================
 
 เปิดใช้: ดับเบิลคลิก NightcampViewerWV2.exe
@@ -6,7 +6,7 @@ Nightcamp Viewer (WebView2)  v0.4.0
 สร้างใหม่: ดับเบิลคลิก build.bat (ใช้ csc.exe ของ .NET Framework 4.x)
 
 หน้าตา/สี/ไอคอน: Nightcamp Viewer เดิม (โทนกรมท่า-น้ำเงิน-คริสตัล)
-ข้อมูลและล็อกอิน: %LOCALAPPDATA%\NightcampViewerWV2
+ข้อมูลและล็อกอิน: webview2\data (ข้างโปรแกรม)
 แต่ละจอมี profile/lock-in แยกกัน; ข้อมูลเดโมเริ่มต้น 2 จอ (Main, Alt)
 
 ฟีเจอร์หลัก:

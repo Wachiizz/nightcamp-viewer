@@ -50,7 +50,7 @@ namespace NightcampViewer
 
     class MainForm : Form
     {
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.1";
         public readonly ToolTip Tip = new ToolTip();
 
         AppState St;

@@ -68,4 +68,4 @@
 
 ## WebView2 engine (v0.4.0)
 
-รุ่นใหม่ย้ายเอนจินเป็น Microsoft Edge WebView2 อยู่ที่โฟลเดอร์ `webview2/` — เปิด `webview2/NightcampViewerWV2.exe` (build ใหม่ได้ด้วย `webview2/build.bat`) โทนสีและไอคอน Nightcamp เดิม ข้อมูลอยู่ที่ `%LOCALAPPDATA%\NightcampViewerWV2`
+รุ่นใหม่ย้ายเอนจินเป็น Microsoft Edge WebView2 อยู่ที่โฟลเดอร์ `webview2/` — เปิด `webview2/NightcampViewerWV2.exe` (build ใหม่ได้ด้วย `webview2/build.bat`) โทนสีและไอคอน Nightcamp เดิม ข้อมูลอยู่ที่ ``webview2/data` (ข้างโปรแกรม)`
